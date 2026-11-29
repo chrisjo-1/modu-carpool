@@ -1,7 +1,7 @@
 import { db } from "./server";
 
 /** 크레딧 기준(관리자 화면에서 바꿀 수 있다). nudge 는 '메일로 알리기' 1회에 차감하는 양. */
-export const DEFAULT_RULES = { signup: 1000, attend: 100, post: 1000, nudge: 500, legacy: 2000, car: 1000, photo: 1000, firstpost: 2000, subway: 2000, sit: 200, spot: 200, karrot: 1000 };
+export const DEFAULT_RULES = { signup: 1000, attend: 100, post: 1000, nudge: 500, legacy: 2000, car: 1000, photo: 1000, firstpost: 2000, subway: 2000, sit: 200, spot: 200, karrot: 1000, note: 500 };
 export type Rules = typeof DEFAULT_RULES;
 export const REASON_LABEL: Record<string, string> = {
   signup: "가입 축하",
@@ -24,6 +24,8 @@ export const REASON_LABEL: Record<string, string> = {
   call: "주변 호출",
   match: "매칭 회원 열람",
   penpal: "손편지매칭에서 사용",
+  note: "쪽지 보내기",
+  note_refund: "쪽지 무응답 절반 환불",
 };
 
 export async function getRules(): Promise<Rules> {

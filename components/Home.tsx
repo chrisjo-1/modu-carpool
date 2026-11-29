@@ -3,6 +3,7 @@ import { needPush } from "@/lib/pushGate";
 const MatchButton = dynamic(() => import("./MatchSheet").then((m) => m.MatchButton), { ssr: false });
 const AdminMatchButton = dynamic(() => import("./AdminMatch").then((m) => m.AdminMatchButton), { ssr: false });
 const WithMe = dynamic(() => import("./WithMe"), { ssr: false });
+const NoteSend = dynamic(() => import("./Notes").then((m) => m.NoteSend), { ssr: false });
 import dynamic from "next/dynamic";
 import FareCard from "./Fare";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -660,6 +661,7 @@ export function PostDetail({
 
   // 누른 버튼만 로딩 원을 보이고(aria-busy), 안 되면 그 버튼을 한 번 흔든다(2026-11-29 사용자 지시)
   const [busyKey, setBusyKey] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
   const run = async (url: string, method: string, data?: unknown, done?: string, key = "") => {
     setBusy(true);
     setBusyKey(key);
@@ -868,6 +870,18 @@ export function PostDetail({
           )
         )}
 
+        {user && !sample && !post.demo && !post.mine && mineThread?.status !== "accepted" && (() => {
+          // 쪽지(2026-11-29 사용자 지시): 모든 글에 상시. 신청할 수 없는 글(종료·마감·진행 중·거절됨)이면 주 버튼, 아니면 보조 버튼
+          const cantApply = !!post.ended || post.status !== "open" || mineThread?.status === "declined";
+          const me = post.role === "driver" ? "rider" : "driver";
+          return (
+            <button type="button" data-block-id="B526" data-block-name="쪽지 보내기" className={cantApply ? btnRole(me) : `${btnGhost} py-3 text-[15px]`}
+              onClick={() => { if (needPush()) return; setNoteOpen(true); }}>
+              {t("쪽지 보내기")} · {t("크레딧 사용")}
+            </button>
+          );
+        })()}
+        {noteOpen && <NoteSend postId={post.id} toName={post.owner || t("회원")} route={`${post.origin} → ${post.dest}`} senderRole={post.role === "driver" ? "rider" : "driver"} onClose={() => setNoteOpen(false)} toast={toast} />}
         {user && !sample && <AdminOnly><AdminMatchButton post={post} toast={toast} /></AdminOnly>}
         <button data-block-id="B013" data-block-name="공유" className="w-full text-[15px] text-sub underline" onClick={share}>{t("이 카풀 공유하기")}</button>
         {user && !sample && !post.mine && post.ownerId && (

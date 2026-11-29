@@ -673,7 +673,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
           {tab === "home" && seo}
           {tab === "post" && <PostForm key={repostFrom?.id ?? "new"} copy={repostFrom ?? undefined} onCopy={(p) => setRepostFrom(p)} user={user} enabled={enabled} goLogin={goLogin} toast={setToastMsg} onRegular={openRegular} onDone={async (id) => { setRepostFrom(null); await refresh(); setTab("home"); if (!id) return; const r = await api<{ posts: Post[] }>("/api/posts?mine=1"); const made = r.ok && r.data.posts.find((p) => p.id === id); if (made) setOpen(made); }} />}
           {tab === "subway" && seatVisible && <SubwayTab user={user ?? null} toast={setToastMsg} start={subwayStart} onSettings={() => setCommute({ post: null, onboarding: false, startMode: "subway" })} />}
-          {tab === "chat" && <Chat user={user} enabled={enabled} threads={threads} onChanged={loadThreads} goLogin={goLogin} openChat={openChat} openPost={async (postId) => {
+          {tab === "chat" && <Chat user={user} enabled={enabled} threads={threads} onChanged={loadThreads} openRoom={(id) => { setWantRoom(id); loadThreads(); }} goLogin={goLogin} openChat={openChat} openPost={async (postId) => {
             // 받은 신청: 내 글 목록에서 찾아 글 상세(수락·거절 버튼)를 연다.
             // 보낸 신청(남의 글)은 내 글 목록에 없으니 그 글 하나를 받아 연다(2026-11-25 '그런 글이 없다고 나와' 수정).
             const r = await api<{ posts: Post[] }>("/api/posts?mine=1");

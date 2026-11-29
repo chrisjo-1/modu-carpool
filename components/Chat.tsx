@@ -9,6 +9,8 @@ import type { usePush } from "./Push";
 import ChatBanner from "./ChatBanner";
 import { DriverPhoneBlock, SafetyBlock } from "./Safety";
 import { RoleTag, Avatar, TierBadge, Card, Icon, Sheet, Steps, Tag, api, btnPrimary, field, money, scheduleText, useLang, useT } from "./ui";
+// 쪽지함(2026-11-29): 채팅 탭을 열 때만 불러온다
+const NoteBox = dynamic(() => import("./Notes").then((m) => m.NoteBox), { ssr: false });
 
 type Msg = { id: number; mine: boolean; body: string; image?: string; at: number };
 
@@ -98,7 +100,7 @@ function shortTime(ms: number, lang: string) {
   return d.toLocaleString(lang === "ko" ? "ko-KR" : lang, today ? { hour: "2-digit", minute: "2-digit", hour12: false } : { month: "numeric", day: "numeric" });
 }
 
-export default function Chat({ user, enabled, threads, goLogin, openChat, openPost, push, toast, onChanged }: { user: User | null; enabled: boolean; threads: Thread[]; goLogin: () => void; openChat: (th: Thread) => void; openPost: (postId: string) => void; push: ReturnType<typeof usePush>; toast: (m: string) => void; onChanged?: () => void }) {
+export default function Chat({ user, enabled, threads, goLogin, openChat, openPost, push, toast, onChanged, openRoom }: { user: User | null; enabled: boolean; threads: Thread[]; goLogin: () => void; openChat: (th: Thread) => void; openPost: (postId: string) => void; push: ReturnType<typeof usePush>; toast: (m: string) => void; onChanged?: () => void; openRoom?: (requestId: string) => void }) {
   const t = useT();
   const lang = useLang();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -128,6 +130,7 @@ export default function Chat({ user, enabled, threads, goLogin, openChat, openPo
           <button data-block-id="B035" data-block-name="푸시 켜기" className="shrink-0 rounded-xl bg-accent px-4 py-2 text-[14px] font-semibold text-white" onClick={async () => { const err = await push.turnOn(); toast(t(err || "푸시 알림을 켰어요.")); }}>{t("켜기")}</button>
         </Card>
       )}
+      {user && <NoteBox toast={toast} onReplied={(id) => openRoom?.(id)} />}
       {!user ? (
         <Card className="space-y-4 p-6 text-center">
           <p className="text-sub">{enabled ? t("로그인하면 신청 내역과 대화를 볼 수 있어요.") : t("회원 기능은 준비 중입니다. 곧 열립니다.")}</p>

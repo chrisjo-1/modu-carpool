@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-type Rules = { signup: number; attend: number; post: number; nudge: number; legacy: number; car: number; photo: number; firstpost: number; karrot: number };
+type Rules = { signup: number; attend: number; post: number; nudge: number; legacy: number; car: number; photo: number; firstpost: number; karrot: number; note: number };
 type Row = { id: number; amount: number; reason: string; memo: string; created_at: number; user_id: string; name: string; email: string; credits: number };
 type Data = { rules: Rules; labels: Record<string, string>; totals: { issued: number; used: number; balance: number; attendToday: number }; ledger: Row[] };
 
@@ -20,6 +20,7 @@ const RULE_ROWS: [keyof Rules, string, string][] = [
   ["attend", "출석하기", "하루 한 번, 내 정보의 출석 버튼"],
   ["post", "카풀 게시", "하루 한 번, 일회성·정기카풀 글 등록"],
   ["nudge", "메일로 알리기 (차감)", "채팅에서 메일 발송에 성공했을 때만"],
+  ["note", "쪽지 보내기 (차감)", "글쓴이에게 처음 연락하는 쪽지 1통. 7일 안에 답이 없으면 절반을 돌려줌"],
 ];
 
 export default function Credits() {

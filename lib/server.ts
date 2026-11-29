@@ -732,6 +732,23 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`alter table posts add column if not exists source text not null default ''`;
   await sql`alter table posts add column if not exists warp_code text`;
   await sql`create index if not exists chat_reads_req_idx on chat_reads (request_id, user_id)`;
+  // 쪽지(2026-11-29 사용자 지시): 신청·채팅을 할 수 없을 때도 첫 연락. 보낼 때 크레딧(기본 500), 7일 답이 없으면 절반 환불.
+  // status: sent(답 기다림)·replied(답장 → 수락된 대화방 request_id)·declined(거절)·expired(7일 무응답, 절반 환불)
+  await sql`create table if not exists notes (
+    id uuid primary key default gen_random_uuid(),
+    post_id uuid references posts(id) on delete set null,
+    from_user uuid not null references users(id) on delete cascade,
+    to_user uuid not null references users(id) on delete cascade,
+    body text not null,
+    status text not null default 'sent',
+    cost int not null default 0,
+    refunded int not null default 0,
+    request_id uuid,
+    created_at timestamptz not null default now(),
+    answered_at timestamptz)`;
+  await sql`create index if not exists notes_to_idx on notes (to_user, status)`;
+  await sql`create index if not exists notes_from_idx on notes (from_user, created_at desc)`;
+  await sql`create index if not exists notes_sent_idx on notes (created_at) where status = 'sent'`;
   // 마음 상담 예약. 응답 원문은 저장하지 않고 지수·단계만. 상담 시각이 지나고 180일 뒤 지운다(maintainData).
   await sql`create table if not exists ops_log (
     id bigserial primary key,
