@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { JOIN_SOURCES, type User } from "@/lib/types";
 import { creditText } from "./Credits";
 import { pushHint, type usePush } from "./Push";
-import { Segment, Sheet, api, btnPrimary, field, useLang, useT } from "./ui";
+import { Segment, Sheet, api, btnPrimary, field, shake, useLang, useT } from "./ui";
 
 export const EMAIL_KEY = "modu.email";
 
@@ -96,7 +96,10 @@ export default function AuthForm({
     setBusy(true);
     const r = await api<{ user: User; credit?: number; verify?: string }>("/api/auth", "POST", { action: mode, email, password, notify: mode === "signup" ? true : undefined, ...(mode === "signup" ? { ...agree, joinSource, warpKey: joinSource === "warp" ? warpKey.trim() : "" } : {}) });
     setBusy(false);
-    if (!r.ok) return toast(t(r.error));
+    if (!r.ok) {
+      shake(document.querySelector('[data-block-id="B042"]'));
+      return toast(t(r.error));
+    }
     setPassword("");
     try {
       if (remember) {
@@ -179,7 +182,7 @@ export default function AuthForm({
         )}
         {mode === "signup" && <Consent value={agree} onChange={setAgree} />}
         {mode === "signup" && pending && <p data-block-id="C061" data-block-name="인증 메일 안내" role="status" className="rounded-xl bg-accentSoft px-4 py-3 text-[14px] leading-relaxed text-accent">{t("인증 메일을 보냈어요. 메일함에서 인증 링크를 눌러 가입을 마쳐 주세요.")}<br /><span className="font-semibold">{pending}</span></p>}
-        <button data-block-id="B042" data-block-name="로그인 제출" className={btnPrimary} disabled={busy}>{busy ? t("처리 중…") : mode === "login" ? t("로그인") : t("가입하고 시작")}</button>
+        <button data-block-id="B042" data-block-name="로그인 제출" aria-busy={busy} className={btnPrimary} disabled={busy}>{busy ? t("처리 중…") : mode === "login" ? t("로그인") : t("가입하고 시작")}</button>
         {mode === "login" && (
           <div className="flex flex-wrap justify-center gap-x-4">
             <button type="button" data-block-id="B053" data-block-name="비밀번호 찾기" className="min-h-0 py-2 text-[14px] text-sub underline" onClick={() => { setForgot(true); setSentMsg(""); }}>{t("비밀번호 찾기")}</button>

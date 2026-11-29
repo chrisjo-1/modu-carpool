@@ -36,6 +36,49 @@ const shrink = shrinkProfile;
 const FOLD_KEY = "modu.me.open"; // 내 정보에서 펼쳐 둔 칸(이 기기)
 
 /** 내 정보 묶음 제목 */
+/**
+ * 프로필 완성도(2026-11-29 사용자 지시): 받아 둔 내 정보로만 계산(추가 요청 없음). 다 채우면 숨긴다.
+ * 운전자(역할 운전자 또는 차량번호 있음)는 차량번호·차량 사진도 센다(운전자 브론즈 배지 조건과 같음).
+ * 알림은 이 기기가 지원할 때만 센다.
+ */
+function ProfileDone({ user, hasCommute, pushState, onFix }: { user: User; hasCommute: boolean; pushState: string; onFix: (k: string) => void }) {
+  const t = useT();
+  const driver = user.rolePref === "driver" || !!user.carNo;
+  const items: { k: string; label: string; ok: boolean }[] = [
+    { k: "photo", label: t("프로필 사진"), ok: !!user.photo },
+    { k: "contact", label: t("연락 방법"), ok: !!user.contact && !!user.contactType },
+    { k: "gender", label: t("성별"), ok: !!user.gender },
+    { k: "commute", label: t("출퇴근 정보"), ok: hasCommute },
+    ...(driver ? [{ k: "car", label: t("차량번호"), ok: !!user.carNo }, { k: "carPhoto", label: t("차량 사진"), ok: !!user.carPhoto }] : []),
+    ...(pushState === "on" || pushState === "off" || pushState === "disabled" ? [{ k: "push", label: t("알림 켜기"), ok: pushState === "on" }] : []),
+  ];
+  const done = items.filter((x) => x.ok).length;
+  if (done === items.length) return null;
+  const pct = Math.round((100 * done) / items.length);
+  return (
+    <div data-block-id="C465" data-block-name="프로필 완성도" className="space-y-2 rounded-xl bg-bg px-4 py-3">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[14px] font-semibold text-ink">{t("프로필 완성도")}</span>
+        <b className="num text-[18px] text-accent">{pct}%</b>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-accent motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${pct}%` }} /></div>
+      <ul className="flex flex-wrap gap-1.5 pt-0.5">
+        {items.map((x) => (
+          <li key={x.k}>
+            {x.ok ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[12px] text-sub">✓ {x.label}</span>
+            ) : (
+              <button type="button" data-block-id="B525" data-block-name="프로필 완성도 채우기" onClick={() => onFix(x.k === "car" || x.k === "carPhoto" ? "car" : x.k)}
+                className="min-h-0 rounded-full border border-accent bg-white px-2.5 py-1 text-[12px] font-semibold text-accent">+ {x.label}</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {driver && <p className="text-[12px] text-sub">{t("프로필 사진·차량번호·차량 사진을 모두 올리면 브론즈 배지가 붙어요.")}</p>}
+    </div>
+  );
+}
+
 function GroupTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="px-1 pt-2 text-[13px] font-semibold tracking-wide text-sub">{children}</h2>;
 }
@@ -279,6 +322,17 @@ export default function Me({
                 {!user.photo ? t("카풀을 올리거나 신청·호출하려면 프로필 사진이 필요해요. 본인 사진이 원칙이며, AI로 보정한 사진이나 얼굴이 나오지 않는 전신 사진도 가능해요.") : t("연락 방법과 성별을 입력해 주세요.")}
               </p>
             )}
+            <ProfileDone user={user} hasCommute={!!regular} pushState={push.state} onFix={(k) => {
+              if (k === "commute") return onCommute(regular, false);
+              if (k === "push") return void push.turnOn().then((err) => err && toast(t(err)));
+              if (k === "car") {
+                // '내 차량' 접는 칸을 펼치고 그 자리로
+                const b = document.querySelector<HTMLButtonElement>('[data-block-id="C047"]');
+                if (b && b.getAttribute("aria-expanded") !== "true") b.click();
+                return b?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+              setEditOpen(true);
+            }} />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" data-block-id="B403" data-block-name="프로필 수정 펼치기" aria-expanded={editOpen} aria-controls="profile-edit" onClick={() => setEditOpen((v) => !v)} className={`rounded-xl border px-3 py-3 text-[15px] font-semibold ${editOpen ? "border-accent bg-accentSoft text-accent" : "border-line bg-white text-ink"}`}>
                 {editOpen ? t("수정 닫기") : t("프로필 수정")}

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { type Place, type Post } from "@/lib/types";
 import PlaceField from "./PlaceField";
 import { ALL_LINES, lineColor } from "@/lib/lineMeta";
-import { Bubble, useHintTap, Card, Sheet, api, btnGhost, btnPrimary, btnRider, btnSubway, currentHere, useLang, useT, when } from "./ui";
+import { Bubble, useHintTap, Card, Sheet, api, btnGhost, btnPrimary, btnRider, btnSubway, currentHere, shake, useLang, useT, when } from "./ui";
 
 /** 시각(ms)을 datetime-local 입력 값(기기 현지 시간)으로 */
 function toLocalInput(ms: number) {
@@ -248,6 +248,7 @@ function CallSheet({ onClose, toast, onGoProfile, onSubway, onSubwaySetup }: { o
     setBusy(false);
     if (!r.ok) {
       setErr(t(r.error));
+      shake(document.querySelector('[data-block-id="B221"]'));
       return toast(t(r.error));
     }
     setErr("");
@@ -365,7 +366,7 @@ function CallSheet({ onClose, toast, onGoProfile, onSubway, onSubwaySetup }: { o
           </Card>
           <CallTime value={departAt} onChange={setDepartAt} />
           {err && <p role="alert" className="rounded-2xl bg-warnSoft px-4 py-3 text-[14px] leading-relaxed text-warn">{err}</p>}
-          <button type="button" data-block-id="B221" data-block-name="호출 보내기" className={btnRider} disabled={busy || callsLeft === 0} onClick={send}>{busy ? t("처리 중…") : `${t("호출 보내기")} (${cost > 0 ? `${cost.toLocaleString("ko-KR")} ${t("크레딧")}` : t("무료")})`}</button>
+          <button type="button" data-block-id="B221" data-block-name="호출 보내기" aria-busy={busy} className={btnRider} disabled={busy || callsLeft === 0} onClick={send}>{busy ? t("처리 중…") : `${t("호출 보내기")} (${cost > 0 ? `${cost.toLocaleString("ko-KR")} ${t("크레딧")}` : t("무료")})`}</button>
           <button type="button" className={btnGhost} onClick={() => setStep("pick")}>{t("뒤로")}</button>
         </div>
       )}
@@ -414,7 +415,10 @@ function QuickCall({ cost, radius, callsLeft, onBack, onDone, toast, fromPick = 
       departAt,
     });
     setBusy(false);
-    if (!r.ok) return setErr(t(r.error));
+    if (!r.ok) {
+      shake(document.querySelector('[data-block-id="B281"]'));
+      return setErr(t(r.error));
+    }
     toast(r.data.notified > 0 ? `${t("운전자")} ${r.data.notified.toLocaleString("ko-KR")}${t("명에게 알림을 보냈어요.")}` : t("반경 안에 알릴 운전자가 없어요."));
     onDone();
   };
@@ -451,7 +455,7 @@ function QuickCall({ cost, radius, callsLeft, onBack, onDone, toast, fromPick = 
         </p>
       </Card>
       {err && <p role="alert" className="rounded-2xl bg-warnSoft px-4 py-3 text-[14px] leading-relaxed text-warn">{err}</p>}
-      <button type="button" data-block-id="B281" data-block-name="빠른 호출 보내기" className={btnRider} disabled={busy || callsLeft === 0} onClick={send}>
+      <button type="button" data-block-id="B281" data-block-name="빠른 호출 보내기" aria-busy={busy} className={btnRider} disabled={busy || callsLeft === 0} onClick={send}>
         {busy ? t("처리 중…") : `${t("빠른 호출 보내기")} (${cost > 0 ? `${cost.toLocaleString("ko-KR")} ${t("크레딧")}` : t("무료")})`}
       </button>
       <button type="button" className={btnGhost} onClick={onBack}>{t("뒤로")}</button>
@@ -499,7 +503,7 @@ export function IncomingCall({ callId, onClose, toast }: { callId: string; onClo
         {info && !info.ended && !contact && (
           <>
             <p className="text-sm text-sub">{t("수락하면 호출한 회원의 연락 방법과 아이디가 보여요.")}</p>
-            <button type="button" data-block-id="B275" data-block-name="호출 수락" className={btnPrimary} disabled={busy} onClick={accept}>{busy ? t("처리 중…") : t("수락하고 연락처 보기")}</button>
+            <button type="button" data-block-id="B275" data-block-name="호출 수락" aria-busy={busy} className={btnPrimary} disabled={busy} onClick={accept}>{busy ? t("처리 중…") : t("수락하고 연락처 보기")}</button>
           </>
         )}
         {contact && (

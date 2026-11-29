@@ -8,7 +8,7 @@ import { Route } from "./Home";
 import type { usePush } from "./Push";
 import ChatBanner from "./ChatBanner";
 import { DriverPhoneBlock, SafetyBlock } from "./Safety";
-import { RoleTag, Avatar, TierBadge, Card, Icon, Sheet, Tag, api, btnPrimary, field, money, scheduleText, useLang, useT } from "./ui";
+import { RoleTag, Avatar, TierBadge, Card, Icon, Sheet, Steps, Tag, api, btnPrimary, field, money, scheduleText, useLang, useT } from "./ui";
 
 type Msg = { id: number; mine: boolean; body: string; image?: string; at: number };
 
@@ -339,6 +339,18 @@ export function ChatRoom({
   return (
     <Sheet title={`${thread.other} · ${thread.origin} → ${thread.dest}`} blockId="S030" onClose={onClose}>
       <div className="space-y-3">
+        {thread.status === "accepted" && (
+          // 진행 단계(2026-11-29 사용자 지시): 신청 → 수락 → (정기카풀이면 계약) → 카풀 완료(별점). 받아 둔 자료로만 계산(추가 요청 없음)
+          <div className="space-y-1.5 rounded-2xl border border-line bg-white px-3 py-3">
+            <Steps blockId="C464" steps={thread.regular ? [t("신청"), t("수락"), t("계약"), t("카풀 완료")] : [t("신청"), t("수락"), t("카풀 완료")]}
+              done={thread.regular ? (stars ? 4 : thread.signed ? 3 : 2) : stars ? 3 : 2} />
+            {!stars && (
+              <p className="text-center text-[12px] text-sub">
+                {thread.regular && !thread.signed ? t("다음 단계: 아래 정기카풀 계약서로 요일·시간·비용 약속을 적어 두세요") : t("다음 단계: 카풀을 마치면 별점을 남겨 주세요")}
+              </p>
+            )}
+          </div>
+        )}
         <DriverPhoneBlock requestId={thread.id} toast={toast} />
         <SafetyBlock requestId={thread.id} toast={toast} />
         {thread.otherId && (

@@ -396,3 +396,52 @@ export const btnSubway = btnPrimary.replace("bg-accent", "bg-brand");
 export const btnRole = (role: string | null | undefined) => (role === "rider" ? btnRider : btnPrimary);
 export const btnGhost = "w-full rounded-2xl border border-line bg-white px-5 py-4 text-[17px] font-semibold text-ink active:bg-bg disabled:opacity-40 motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-[0.97]";
 export const field = "w-full rounded-xl border border-line bg-white px-3 py-3 text-[16px] text-ink outline-none focus:border-accent";
+
+/**
+ * 가벼운 움직임 부품(2026-11-29 사용자 지시 '앱에 크게 부담을 주지 않아야'). 라이브러리 없이 globals.css 클래스만 쓴다.
+ * - 버튼 로딩: 버튼에 aria-busy={true}를 주면 글자 대신 작은 원이 돈다(globals.css).
+ * - 흔들기: shake(요소) — 안 된 곳을 0.35초 한 번 흔든다. 움직임 줄이기면 아무것도 안 함.
+ */
+export function shake(el: Element | null | undefined) {
+  if (!el) return;
+  el.classList.remove("shake");
+  void (el as HTMLElement).offsetWidth; // 같은 요소를 다시 흔들 수 있게 애니메이션을 처음부터
+  el.classList.add("shake");
+  window.setTimeout(() => el.classList.remove("shake"), 400);
+}
+
+/** 스켈레톤: 글 카드 모양의 정지된 회색 틀(반짝임 없음) */
+export function SkeletonCards({ n = 3 }: { n?: number }) {
+  return (
+    <ul className="space-y-3" aria-hidden="true" data-block-id="C463" data-block-name="글 목록 스켈레톤">
+      {Array.from({ length: n }, (_, i) => (
+        <li key={i} className="space-y-3 rounded-3xl border border-line bg-surface p-5 shadow-card">
+          <div className="flex gap-2"><span className="skel h-6 w-16" /><span className="skel h-6 w-12" /></div>
+          <span className="skel block h-5 w-3/4" />
+          <span className="skel block h-5 w-2/3" />
+          <span className="skel block h-4 w-1/3" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 단계 표시: 지금까지 온 단계(done)는 진하게, 다음 단계는 흐리게. 색은 토큰. */
+export function Steps({ steps, done, tone = "accent", blockId }: { steps: string[]; done: number; tone?: "accent" | "mint"; blockId?: string }) {
+  const on = tone === "mint" ? "bg-mint text-white" : "bg-accent text-white";
+  const line = tone === "mint" ? "bg-mint" : "bg-accent";
+  return (
+    <ol data-block-id={blockId} data-block-name="진행 단계" className="flex items-start" aria-label={`${done}/${steps.length}`}>
+      {steps.map((s, i) => (
+        <li key={s} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center" aria-current={i === done - 1 ? "step" : undefined}>
+          <div className="flex w-full items-center">
+            <span className={`h-0.5 flex-1 ${i === 0 ? "opacity-0" : i < done ? line : "bg-line"}`} />
+            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold ${i < done ? on : "border border-line bg-white text-sub"}`}>{i < done ? "✓" : i + 1}</span>
+            <span className={`h-0.5 flex-1 ${i === steps.length - 1 ? "opacity-0" : i < done - 1 ? line : "bg-line"}`} />
+          </div>
+          <span className={`text-[12px] leading-tight ${i < done ? "font-semibold text-ink" : "text-sub"}`}>{s}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}

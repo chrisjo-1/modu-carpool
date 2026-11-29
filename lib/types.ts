@@ -91,6 +91,8 @@ export type Thread = {
   /** 별점을 남길 수 있는지(수락됐고 출발 시각이 지났거나 정기카풀)와 내가 준 별점(없으면 0) */
   canRate?: boolean;
   myStars?: number;
+  /** 정기카풀 계약서가 체결됐는지(대화방 진행 단계 표시용) */
+  signed?: boolean;
   /** 수락된 상대의 차량(등록했을 때만) */
   otherCarNo?: string;
   otherCarPhoto?: string;

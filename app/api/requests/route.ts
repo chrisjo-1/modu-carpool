@@ -22,6 +22,7 @@ export async function GET() {
              ou.name as owner_name, ou.contact as owner_contact, ou.contact_type as owner_ctype,
              ru.name as req_name, ru.contact as req_contact, ru.contact_type as req_ctype, ru.bio as req_bio,
              coalesce(rv.stars, 0) as my_stars, (p.regular or p.depart_at < now()) as passed,
+             (p.regular and r.status = 'accepted' and exists (select 1 from contracts ct where ct.request_id = r.id and ct.status = 'signed')) as signed,
              lm.body as last_body, lm.has_image as last_image, lm.created_at as last_at, (lm.user_id = ${me}) as last_mine,
              (select count(*)::int from messages u where u.request_id = r.id and u.user_id <> ${me}
                 and u.id > coalesce((select last_id from chat_reads c where c.request_id = r.id and c.user_id = ${me}), 0)) as unread
@@ -72,6 +73,7 @@ export async function GET() {
           contactType: accepted ? (iAmOwner ? r.req_ctype : r.owner_ctype) : "",
           canRate: accepted && !!r.passed,
           myStars: r.my_stars,
+          signed: r.signed === true,
           last: r.last_at ? { text: String(r.last_body ?? ""), image: !!r.last_image, mine: !!r.last_mine, at: new Date(r.last_at as string).getTime() } : null,
           unread: accepted ? Number(r.unread) : 0,
           // 차량번호는 신청이 수락된 상대에게만 보인다.

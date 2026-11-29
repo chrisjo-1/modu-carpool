@@ -40,6 +40,24 @@ html[data-seen="1"]:not([data-ready]) #app-shell { visibility: hidden; }
 .slim-bar-run { animation: slim-bar 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .slim-bar-run { animation: none; width: 100%; opacity: .6; } }
 
+/* 가벼운 움직임(2026-11-29 사용자 지시 '앱에 크게 부담을 주지 않아야'): transform·opacity만, 누를 때·결과가 나올 때 한 번. 움직임 줄이기면 끈다. */
+/* 버튼 로딩: aria-busy="true"인 버튼 안에 작은 원이 돈다(글자는 잠깐 가리고, 누른 버튼만. 두 번 누르기를 막는다) */
+@keyframes modu-spin { to { transform: rotate(360deg); } }
+button[aria-busy="true"] { position: relative; pointer-events: none; opacity: 1 !important; }
+button[aria-busy="true"], button[aria-busy="true"] * { color: transparent !important; }
+button[aria-busy="true"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid rgba(255,255,255,.95); border-left-color: transparent; animation: modu-spin .7s linear infinite; }
+/* 흰 바탕 버튼은 파란 원 */
+button[aria-busy="true"].bg-white::after { border-color: #2F6BFF; border-left-color: transparent; }
+/* 흔들기: 안 된 곳을 짧게 좌우로(0.35초 한 번) */
+@keyframes modu-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.shake { animation: modu-shake .35s ease-in-out; }
+/* 스켈레톤: 반짝임 없는 회색 틀(배터리·그리기 부담 없음) */
+.skel { background: #E9EDF2; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .shake { animation: none; }
+  button[aria-busy="true"]::after { animation-duration: 2s; }
+}
+
 /* 아이폰·아이패드(사파리)는 16px보다 작은 입력칸을 누르면 화면을 확대한다. 입력칸 글자만 16px로 맞춘다. */
 @supports (-webkit-touch-callout: none) {
   input, select, textarea { font-size: 16px !important; }

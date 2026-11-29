@@ -14,7 +14,7 @@ import { SITE_URL } from "@/lib/site";
 import { matchesFor, type PostMatch } from "@/lib/postMatch";
 import { HIDDEN_TEXT, METER_URL, SHOW_METER, defaultRoleFor, type Post, type Thread, type User } from "@/lib/types";
 import { FloatingCall, IncomingCall, IncomingTaxiCall } from "./CallSheet";
-import { Bubble, useHintTap, useAdminMember, RoleTag, Avatar, TierBadge, Card, Icon, Sheet, Tag, api, btnGhost, btnPrimary, btnRole, distanceKm, field, kmText, money, scheduleText, useLang, useT, when } from "./ui";
+import { Bubble, useHintTap, useAdminMember, RoleTag, Avatar, TierBadge, Card, Icon, Sheet, SkeletonCards, Tag, api, shake, btnGhost, btnPrimary, btnRole, distanceKm, field, kmText, money, scheduleText, useLang, useT, when } from "./ui";
 
 const PostMap = dynamic(() => import("./PostMap"), { ssr: false, loading: () => <div className="h-[420px] animate-pulse rounded-3xl bg-white" aria-hidden /> });
 
@@ -524,6 +524,9 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
       {view === "map" ? (
         <PostMap posts={list} onOpen={onOpen} here={here} driverView={!!driverMode}
           pinQuery={sample || mineOnly || regions.size > 0 ? null : [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : ""].filter(Boolean).join("&")} />
+      ) : list.length === 0 && !sample && sk && hits?.q !== sk ? (
+        // 서버 전체 검색 결과를 기다리는 동안은 '없어요' 대신 회색 틀(2026-11-29)
+        <SkeletonCards />
       ) : list.length === 0 ? (
         <Card className="space-y-3 px-6 py-10 text-center">
           <p className="text-[16px] font-semibold text-ink">{t("조건에 맞는 카풀이 아직 없어요.")}</p>
@@ -655,11 +658,18 @@ export function PostDetail({
   const mineThread = threads.find((th) => th.postId === post.id && !th.iAmOwner);
   const incoming = threads.filter((th) => th.postId === post.id && th.iAmOwner);
 
-  const run = async (url: string, method: string, data?: unknown, done?: string) => {
+  // 누른 버튼만 로딩 원을 보이고(aria-busy), 안 되면 그 버튼을 한 번 흔든다(2026-11-29 사용자 지시)
+  const [busyKey, setBusyKey] = useState("");
+  const run = async (url: string, method: string, data?: unknown, done?: string, key = "") => {
     setBusy(true);
+    setBusyKey(key);
     const r = await api(url, method, data);
     setBusy(false);
-    if (!r.ok) return toast(t(r.error));
+    setBusyKey("");
+    if (!r.ok) {
+      if (key) shake(document.querySelector(`[data-busy-key="${key}"]`));
+      return toast(t(r.error));
+    }
     if (done) toast(t(done));
     onChanged();
   };
@@ -746,8 +756,8 @@ export function PostDetail({
                 {th.message && <p className="whitespace-pre-wrap text-[15px]">{th.message}</p>}
                 {th.status === "pending" && (
                   <div className="flex gap-2">
-                    <button disabled={busy} className={`${btnGhost} py-3 text-[15px]`} onClick={() => run("/api/requests", "PATCH", { id: th.id, status: "declined" })}>{t("거절")}</button>
-                    <button data-block-id="B011" data-block-name="신청 수락" disabled={busy} className={`${btnRole(post.role)} py-3 text-[15px]`} onClick={() => run("/api/requests", "PATCH", { id: th.id, status: "accepted" }, "수락했어요. 이제 대화할 수 있습니다.")}>{t("수락")}</button>
+                    <button data-busy-key={`dec-${th.id}`} aria-busy={busyKey === `dec-${th.id}`} disabled={busy} className={`${btnGhost} py-3 text-[15px]`} onClick={() => run("/api/requests", "PATCH", { id: th.id, status: "declined" }, undefined, `dec-${th.id}`)}>{t("거절")}</button>
+                    <button data-block-id="B011" data-block-name="신청 수락" data-busy-key={`acc-${th.id}`} aria-busy={busyKey === `acc-${th.id}`} disabled={busy} className={`${btnRole(post.role)} py-3 text-[15px]`} onClick={() => run("/api/requests", "PATCH", { id: th.id, status: "accepted" }, "수락했어요. 이제 대화할 수 있습니다.", `acc-${th.id}`)}>{t("수락")}</button>
                   </div>
                 )}
                 {th.status === "accepted" && <button className={`${btnGhost} py-3 text-[15px]`} onClick={() => openChat(th)}>{t("대화하기")}</button>}
@@ -808,11 +818,13 @@ export function PostDetail({
                 <button
                   data-block-id="B014"
                   data-block-name="신청 취소"
+                  data-busy-key="cancel"
+                  aria-busy={busyKey === "cancel"}
                   disabled={busy}
                   className={`${btnGhost} py-3 text-[15px]`}
                   onClick={() => {
                     if (!window.confirm(t("신청을 취소할까요? 수락 전이라 언제든 다시 신청할 수 있어요."))) return;
-                    run(`/api/requests?id=${mineThread.id}`, "DELETE", undefined, "신청을 취소했어요.");
+                    run(`/api/requests?id=${mineThread.id}`, "DELETE", undefined, "신청을 취소했어요.", "cancel");
                   }}
                 >
                   {t("신청 취소")}
@@ -838,13 +850,15 @@ export function PostDetail({
             <button
               data-block-id="B012"
               data-block-name="카풀 신청"
+              data-busy-key="apply"
+              aria-busy={busyKey === "apply"}
               disabled={busy}
               className={btnRole(post.role === "driver" ? "rider" : "driver")}
               onClick={() => {
                 if (sample) return toast(t("예시 글에는 신청할 수 없어요."));
                 if (!user) return goLogin();
                 if (needPush()) return; // 알림이 꺼져 있으면 먼저 켜게 한다
-                run("/api/requests", "POST", { postId: post.id, message }, "신청했어요. 수락되면 대화할 수 있습니다.");
+                run("/api/requests", "POST", { postId: post.id, message }, "신청했어요. 수락되면 대화할 수 있습니다.", "apply");
               }}
             >
               {user || sample ? t(post.role === "driver" ? "운전자에게 신청하기" : "탑승자에게 신청하기") : t("로그인하고 신청하기")}
