@@ -27,7 +27,7 @@ export type Audience = {
   subject?: string;
   /** 다시 보내기: 이 캠페인을 받았지만 열지 않은(open) / 링크를 누르지 않은(click) 사람만 */
   followUpOf?: string | null;
-  followUpMode?: "open" | "click" | "";
+  followUpMode?: "open" | "click" | "unopened" | "";
   /** 이 캠페인들 중 하나라도 보낸 적이 있는 주소는 제목과 상관없이 뺀다 */
   exceptCampaigns?: string[];
   /** 잘 받던 주소에만 다시 보내기: 캠페인 메일을 받은 적 있고 반송된 적 없는 주소만(한 번도 안 보낸 주소는 반송 위험이라 뺀다). 2026-11-10 안심동행 안내 */
@@ -56,10 +56,13 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
   const before = opt.before ?? null;
   const lim = Math.min(Math.max(opt.limit ?? 100000, 1), 100000);
   // 다시 보내기는 같은 제목이어도 보내야 하므로 '같은 제목 이미 받음' 확인을 건너뛴다.
-  const fof: string | null = a.followUpOf && a.followUpMode ? a.followUpOf : null;
+  const fof: string | null = a.followUpOf && (a.followUpMode === "open" || a.followUpMode === "click") ? a.followUpOf : null;
   const fmode = a.followUpMode === "click" ? "click" : "open";
   // 잘 받던 주소에만(resendAll): 받은 적 있고 반송된 적 없는 주소만. 한 번도 안 보낸 주소는 뺀다(반송률 때문, 2026-11-10 사용자 지시).
-  const again = !!a.resendAll;
+  // 미열람자 전체(2026-11-28 사용자 지시 '기존 발송자 중 미열람자에게 하루 1천 통'): followUpOf 없이 mode 'unopened' →
+  // 캠페인 메일을 받은 적 있고(반송 없음) 어떤 캠페인 메일도 열거나 누른 적 없는 주소만.
+  const unopened = !a.followUpOf && a.followUpMode === "unopened";
+  const again = !!a.resendAll || unopened;
   const subj: string | null = fof ? null : (a.subject ?? "").trim() || null;
   const mk = a.marketing === true;
   const exc: string[] = a.exceptCampaigns ?? [];
@@ -91,6 +94,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
         and (${fof}::uuid is null or (exists (select 1 from mail_log f where f.campaign_id = ${fof}::uuid and f.to_email = lower(l.email_norm) and f.status = 'sent')
           and not exists (select 1 from mail_log f where f.campaign_id = ${fof}::uuid and f.to_email = lower(l.email_norm)
             and (case when ${fmode} = 'click' then f.clicked_at else coalesce(f.opened_at, f.clicked_at) end) is not null)))
+        and (not ${unopened} or not exists (select 1 from mail_log o5 where o5.to_email = lower(l.email_norm) and o5.campaign_id is not null and (o5.opened_at is not null or o5.clicked_at is not null)))
         and not exists (select 1 from mail_log x where x.to_email = lower(l.email_norm) and x.status = 'sent' and x.campaign_id::text = any(${exc}::text[]))
       order by array_position(${DOMAIN_ORDER}::text[], split_part(lower(l.email_norm), '@', 2)) nulls last, email limit ${lim}`) as { user_id: string | null; email: string; code: string | null }[];
     rows.forEach(put);
@@ -119,6 +123,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
           and not exists (select 1 from mail_log f where f.campaign_id = ${fof}::uuid and f.to_email = lower(u.email)
             and (case when ${fmode} = 'click' then f.clicked_at else coalesce(f.opened_at, f.clicked_at) end) is not null)))
         and (${mk} = false or not exists (select 1 from mail_log g4 where g4.to_email = lower(u.email) and g4.category = 'marketing' and g4.status = 'sent' and g4.created_at > now() - make_interval(days => ${MARKETING_GAP_DAYS}::int)))
+        and (not ${unopened} or not exists (select 1 from mail_log o6 where o6.to_email = lower(u.email) and o6.campaign_id is not null and (o6.opened_at is not null or o6.clicked_at is not null)))
         and not exists (select 1 from mail_log x where x.to_email = lower(u.email) and x.status = 'sent' and x.campaign_id::text = any(${exc}::text[]))
       order by email limit ${lim}`) as Row[];
     rows.forEach(put);

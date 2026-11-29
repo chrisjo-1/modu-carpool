@@ -13,7 +13,7 @@ export function campaignAudience(c: Record<string, unknown>): Audience {
     marketing: c.category === "marketing",
     subject: String(c.subject ?? ""),
     followUpOf: c.followup_of ? String(c.followup_of) : null,
-    followUpMode: c.followup_mode === "click" ? "click" : c.followup_mode === "open" ? "open" : "",
+    followUpMode: c.followup_mode === "click" ? "click" : c.followup_mode === "open" ? "open" : c.followup_mode === "unopened" ? "unopened" : "",
     exceptCampaigns: Array.isArray(c.except_ids) ? (c.except_ids as unknown[]).map(String) : [],
     resendAll: !!c.resend_all,
   };
