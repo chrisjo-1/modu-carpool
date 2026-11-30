@@ -751,6 +751,10 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`create index if not exists notes_to_idx on notes (to_user, status)`;
   await sql`create index if not exists notes_from_idx on notes (from_user, created_at desc)`;
   await sql`create index if not exists notes_sent_idx on notes (created_at) where status = 'sent'`;
+  // 탑승자 글 → 근처 운전자 메일(lib/riderMail.ts, 2026-11-30): 처리한 시각·보낸 수
+  await sql`alter table posts add column if not exists rider_mail_at timestamptz`;
+  await sql`alter table posts add column if not exists rider_mail_sent int`;
+  await sql`create index if not exists posts_rider_mail_idx on posts (created_at desc) where role = 'rider' and rider_mail_at is null`;
   // 마음 상담 예약. 응답 원문은 저장하지 않고 지수·단계만. 상담 시각이 지나고 180일 뒤 지운다(maintainData).
   await sql`create table if not exists ops_log (
     id bigserial primary key,

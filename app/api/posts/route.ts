@@ -5,6 +5,7 @@ import { maybeRunPoolJob } from "@/lib/poolJob";
 import { maybeRunSafetyChecks } from "@/lib/safetyJob";
 import { maybeExpireCalls } from "@/lib/call";
 import { maybeExpireNotes } from "@/lib/notes";
+import { maybeRunRiderMail } from "@/lib/riderMail";
 import { maybeFillWarpGeo } from "@/lib/warpPool";
 import { driverTier } from "@/lib/types";
 import { notifyRouteAlerts } from "@/lib/alerts";
@@ -207,6 +208,7 @@ export async function GET(req: Request) {
     // CALL 자동 마감(출발 15분 전까지 수락 없으면 끝내고 알림)
     after(() => maybeExpireCalls().catch((e) => console.error("[call-expire]", e)));
     after(() => maybeExpireNotes().catch((e) => console.error("[note-expire]", e)));
+    after(() => maybeRunRiderMail().catch((e) => console.error("[rider-mail]", e)));
     after(() => maybeRunSafetyChecks().catch((e) => console.error("[safety-job]", e)));
     after(() => maybeFillWarpGeo().catch((e) => console.error("[warp-geo-job]", e)));
     after(() => maybeRunKakaoJob().catch((e) => console.error("[kakao]", e)));
