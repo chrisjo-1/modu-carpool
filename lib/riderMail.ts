@@ -2,7 +2,6 @@ import { APPLE_MAIL_DOMAINS } from "./appleMail";
 import { ensureAccount, makeLink } from "./kakao";
 import { deliver } from "./mail";
 import { SKIP_DOMAINS } from "./mailFilter";
-import { matchesFor } from "./matchServer";
 import { db } from "./server";
 import { SITE_URL } from "./site";
 import { suppressedNow, unsubUrl } from "./unsub";
@@ -10,7 +9,8 @@ import { suppressedNow, unsubUrl } from "./unsub";
 /**
  * 탑승자 글 → 근처 운전자 메일(2026-11-30 사용자 지시 '탑승자 카풀 등록 시 같은 동과 주변 동 운전자에게 메일, 가입 유도 포함,
  * 3km, 가장 최근 등록한 탑승자 글부터').
- * - 대상: matchesFor(같은 매칭 규칙)의 운전자 중 출발지가 3km 안인 사람. 앱 글 운전자 + 워프 정기카풀 운전자.
+ * - 대상: 출발지가 탑승자 출발지에서 3km 안인 운전자(도착 방향은 보지 않음, 2026-11-30 사용자 지시 '도착 방향은 무시').
+ *   앱 진행 중 운전자 글 + 워프 정기카풀 운전자(자택 기준), 가까운 순, 같은 사람은 한 번.
  * - 메일은 아직 가입을 마치지 않은 운전자(비번 미설정·계정 없는 워프)에게만 — 가입한 운전자는 앱 알림(notifyMatches)으로 받는다.
  * - 한 글당 최대 PER_POST명, 같은 운전자는 20시간에 한 통, 하루 전체 DAILY_CAP통. 아침 8시~밤 9시, 10분에 한 번 글 POSTS_PER_RUN개.
  * - 아이폰 메일·반송 많은 도메인·반송된 주소·수신거부·탈퇴 주소는 뺀다. 버튼은 14일 1회용 링크(비번 설정 뒤 그 글이 열림).
@@ -70,14 +70,51 @@ const blockedDomain = (email: string) => {
   return !d || APPLE_MAIL_DOMAINS.includes(d) || SKIP_DOMAINS.includes(d);
 };
 
+type Near = { warp: boolean; userId: string; warpId: string; homeKm: number };
+/** 탑승자 출발지에서 3km 안에 출발지가 있는 운전자(앱 글 운전자 + 워프 정기카풀 자택). 가까운 순, 같은 사람(계정·워프 번호)은 한 번. */
+async function nearDrivers(p: Record<string, unknown>, limit: number): Promise<Near[]> {
+  const lat = Number(p.origin_lat), lng = Number(p.origin_lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+  const dLat = RADIUS_KM / 111, dLng = RADIUS_KM / (111 * Math.cos((lat * Math.PI) / 180));
+  const me = String(p.user_id);
+  const rows = await db()`
+    with c as (
+      select false as warp, d.user_id::text as uid, '' as wid, d.origin_lat as la, d.origin_lng as lo
+      from posts d join users u on u.id = d.user_id
+      where d.role = 'driver' and d.status <> 'closed' and not coalesce(d.demo, false) and (d.regular or d.depart_at > now())
+        and d.origin_lat between ${lat - dLat} and ${lat + dLat} and d.origin_lng between ${lng - dLng} and ${lng + dLng}
+        and d.user_id <> ${me}::uuid and not u.test and not u.blocked and u.withdrawn_at is null
+      union all
+      select true, '', upper(coalesce(w.warp_id, '')), w.home_lat, w.home_lng
+      from warp_pools w
+      where w.active and w.role = 'driver' and coalesce(w.warp_id, '') <> '' and w.post_id is null
+        and w.home_lat between ${lat - dLat} and ${lat + dLat} and w.home_lng between ${lng - dLng} and ${lng + dLng}
+    )
+    select warp, uid, wid, 6371 * 2 * asin(sqrt(power(sin(radians(la - ${lat}) / 2), 2)
+      + cos(radians(${lat})) * cos(radians(la)) * power(sin(radians(lo - ${lng}) / 2), 2))) as km
+    from c order by km limit 400`;
+  const seen = new Set<string>();
+  const out: Near[] = [];
+  for (const r of rows) {
+    const km = Number(r.km);
+    if (km > RADIUS_KM) continue;
+    const key = r.warp ? `w:${r.wid}` : `u:${r.uid}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ warp: !!r.warp, userId: String(r.uid), warpId: String(r.wid), homeKm: km });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /** 글 하나 처리: 보낸 수 */
 async function sendForPost(postId: string, budget: number, deadline: number): Promise<number> {
   const sql = db();
-  const [p] = await sql`select p.id, p.user_id, p.origin, p.dest, p.origin_area, p.dest_area, p.regular, p.days, p.time_go, p.depart_at, p.price
+  const [p] = await sql`select p.id, p.user_id, p.origin, p.dest, p.origin_area, p.dest_area, p.regular, p.days, p.time_go, p.depart_at, p.price,
+      p.origin_lat, p.origin_lng
     from posts p where p.id = ${postId}`;
   if (!p) return 0;
-  const { items } = await matchesFor(postId);
-  const drivers = items.filter((m) => m.role === "driver" && m.homeKm <= RADIUS_KM && m.userId !== String(p.user_id));
+  const drivers = await nearDrivers(p, PER_POST * 4);
   let sent = 0;
   for (const m of drivers) {
     if (sent >= Math.min(PER_POST, budget) || Date.now() > deadline) break;
