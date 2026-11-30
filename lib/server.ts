@@ -506,6 +506,8 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`alter table mail_campaigns add column if not exists except_ids text[] not null default '{}'`;
   await sql`alter table mail_campaigns add column if not exists resend_all boolean not null default false`;
   await sql`alter table mail_campaigns add column if not exists daily_cap int not null default 0`;
+  // 최근 가입 n명만(워프 가입일 joined_on 기준, 2026-11-30 사용자 지시 '최근 가입자 2천 명에게 장애 안내'). 0 = 제한 없음
+  await sql`alter table mail_campaigns add column if not exists recent_n int not null default 0`;
   // 자동 발송 실행 기록(매일 09시 10분·12시 10분 실행마다 한 줄, 관리자 메일 화면에 보인다)
   await sql`create table if not exists mail_runs (
     id bigserial primary key,

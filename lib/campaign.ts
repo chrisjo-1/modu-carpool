@@ -32,6 +32,8 @@ export type Audience = {
   exceptCampaigns?: string[];
   /** 잘 받던 주소에만 다시 보내기: 캠페인 메일을 받은 적 있고 반송된 적 없는 주소만(한 번도 안 보낸 주소는 반송 위험이라 뺀다). 2026-11-10 안심동행 안내 */
   resendAll?: boolean;
+  /** 최근 가입 n명만: 신워프 명단의 워프 가입일(joined_on)이 가장 최근인 n명에 연결된 계정만(0·없음 = 제한 없음). 2026-11-30 장애 안내 */
+  recentN?: number;
 };
 
 /** 받는 사람 호칭: 제목·본문의 {{코드님}}을 고유코드 + "님"(코드가 없으면 "회원님")으로 바꾼다 */
@@ -66,6 +68,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
   const subj: string | null = fof ? null : (a.subject ?? "").trim() || null;
   const mk = a.marketing === true;
   const exc: string[] = a.exceptCampaigns ?? [];
+  const recentN = Math.max(0, Math.floor(Number(a.recentN ?? 0)));
   const has = (s: Segment) => a.segments.includes(s);
   const inUsers = has("members") || has("pw_unset") || has("new_warp") || has("legacy_joined");
   const inLegacy = has("warp_unjoined") || has("legacy_unjoined");
@@ -112,6 +115,9 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
           or (${has("new_warp")} and exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no like '신워프%'))
           or (${has("legacy_joined")} and exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no not like '신워프%'))
         )
+        and (${recentN}::int = 0 or u.id in (select l9.matched_user from legacy_members l9
+          where l9.src_no like '신워프%' and not l9.withdrawn and l9.matched_user is not null
+          order by l9.joined_on desc nulls last limit ${recentN}::int))
         and (${a.onlyConsent} = false or u.marketing = true)
         and (${a.onlyDriver} = false or (u.car_no <> '' and u.car_v > 0))
         and (${cid}::uuid is null or not exists (select 1 from mail_log g where g.campaign_id = ${cid}::uuid and g.to_email = lower(u.email) and not (g.status = 'failed' and g.error like '429%')))

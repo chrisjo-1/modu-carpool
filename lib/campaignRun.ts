@@ -16,6 +16,7 @@ export function campaignAudience(c: Record<string, unknown>): Audience {
     followUpMode: c.followup_mode === "click" ? "click" : c.followup_mode === "open" ? "open" : c.followup_mode === "unopened" ? "unopened" : "",
     exceptCampaigns: Array.isArray(c.except_ids) ? (c.except_ids as unknown[]).map(String) : [],
     resendAll: !!c.resend_all,
+    recentN: Number(c.recent_n ?? 0),
   };
 }
 
