@@ -34,7 +34,9 @@ async function check(req: Request, b: Record<string, unknown>) {
   if (await overLimit("withdraw-ip", ip, 10, 60)) return json({ error: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요." }, 429);
   await recordAttempt("withdraw-ip", ip);
   const s = await withdrawStatus(email);
-  return json({ state: s.state, account: s.account });
+  // 신워프 회원이면 탈퇴 창에 '워프도 함께 탈퇴(7일 안)' 안내를 띄운다(2026-12-01)
+  const newWarp = s.state === "active" ? !!(await findNewWarp(email).catch(() => null)) : false;
+  return json({ state: s.state, account: s.account, newWarp });
 }
 
 async function request(req: Request, b: Record<string, unknown>) {
@@ -58,7 +60,8 @@ async function request(req: Request, b: Record<string, unknown>) {
     await claimToken(purgeToken, email, "purge");
     purgeLink = `${siteUrl()}/?withdraw=${purgeToken}`;
   }
-  const sent = await sendWithdrawConfirmMail(email, { withdraw: `${siteUrl()}/?withdraw=${withdrawToken}`, purge: purgeLink }, kind).catch(() => false);
+  const newWarp = !!(await findNewWarp(email).catch(() => null));
+  const sent = await sendWithdrawConfirmMail(email, { withdraw: `${siteUrl()}/?withdraw=${withdrawToken}`, purge: purgeLink }, kind, newWarp).catch(() => false);
   if (!sent) return json({ error: "확인 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요." }, 503);
   return json({ ok: true, sentTo: maskEmail(email), kind });
 }

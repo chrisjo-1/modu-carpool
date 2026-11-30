@@ -495,8 +495,10 @@ ${quote ? `<p style="margin:0 0 16px;padding:12px 14px;background:#F5F7FA;border
  * 탈퇴 신청 확인 메일. 버튼은 두 가지: 탈퇴 확인하기(파랑), 개인정보만 삭제(주황, 계정이 있을 때만).
  * links.purge가 없으면(가입 계정 없이 워프 행만 있는 경우) 탈퇴 버튼만 보낸다.
  */
-export async function sendWithdrawConfirmMail(to: string, links: { withdraw: string; purge?: string }, kind: "withdraw" | "purge" = "withdraw") {
+export async function sendWithdrawConfirmMail(to: string, links: { withdraw: string; purge?: string }, kind: "withdraw" | "purge" = "withdraw", newWarp = false) {
   const subject = "[모두의카풀] 탈퇴 신청 확인";
+  // 신워프 회원이면 '워프도 함께 탈퇴, 워프 앱 계정은 7일 안' 안내(2026-12-01 사용자 지시)
+  const warpNote = newWarp ? "탈퇴를 확인하면 워프 회원 정보도 함께 탈퇴 처리돼요. 워프 앱 계정은 운영팀이 7일 안에 정리해 드려요." : "";
   const lead = links.purge
     ? "모두의카풀 탈퇴를 신청하셨어요. 본인이 맞다면 아래에서 골라 주세요. 탈퇴 확인하기를 누르면 탈퇴가 끝나고 개인정보는 삭제되며 이메일 주소만 남아요. 계속 이용하고 싶다면 개인정보만 삭제를 누르세요. 계정은 그대로 두고 이름·전화번호·연락처 등만 지워요."
     : "모두의카풀 탈퇴를 신청하셨어요. 본인이 맞다면 아래 버튼을 눌러 탈퇴를 완료해 주세요. 탈퇴하면 개인정보는 삭제되고 이메일 주소만 남아요.";
@@ -509,12 +511,14 @@ export async function sendWithdrawConfirmMail(to: string, links: { withdraw: str
 <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #E5E8EB;border-radius:16px;padding:28px 24px">
 <p style="margin:0 0 16px;font-size:18px;font-weight:700;color:#2F6BFF">모두의카풀</p>
 <p style="margin:0 0 16px;font-size:16px;line-height:1.6">${lead}</p>
+${warpNote ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;background:#F5F7FA;border-radius:10px;padding:10px 12px">${warpNote}</p>` : ""}
 <div>${buttons}</div>
 <p style="margin:24px 0 0;font-size:12px;line-height:1.6;color:#8B95A1">${note}</p>
 </div></div>`;
+  const lead2 = warpNote ? `${lead}\n\n${warpNote}` : lead;
   const text = links.purge
-    ? `${lead}\n\n개인정보만 삭제: ${links.purge}\n탈퇴 확인: ${links.withdraw}\n\n${note}`
-    : `${lead}\n\n${links.withdraw}\n\n${note}`;
+    ? `${lead2}\n\n개인정보만 삭제: ${links.purge}\n탈퇴 확인: ${links.withdraw}\n\n${note}`
+    : `${lead2}\n\n${links.withdraw}\n\n${note}`;
   return deliver({ kind, category: "transactional", to, subject, html, text });
 }
 

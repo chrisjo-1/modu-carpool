@@ -19,6 +19,7 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
   const [email, setEmail] = useState(initialEmail);
   const [state, setState] = useState<State | "">("");
   const [account, setAccount] = useState(false);
+  const [newWarp, setNewWarp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [sent, setSent] = useState<{ to: string; kind: Kind } | null>(null);
@@ -40,10 +41,11 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
   useEffect(() => {
     if (token || !initialEmail || autoChecked.current) return;
     autoChecked.current = true;
-    api<{ state: State; account: boolean }>("/api/withdraw", "POST", { action: "check", email: initialEmail }).then((r) => {
+    api<{ state: State; account: boolean; newWarp?: boolean }>("/api/withdraw", "POST", { action: "check", email: initialEmail }).then((r) => {
       if (!r.ok) return setMsg(r.error);
       setState(r.data.state);
       setAccount(r.data.account);
+      setNewWarp(!!r.data.newWarp);
     });
   }, [token, initialEmail]);
 
@@ -71,11 +73,12 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
     setBusy(true);
     setMsg("");
     setSent(null);
-    const r = await api<{ state: State; account: boolean }>("/api/withdraw", "POST", { action: "check", email });
+    const r = await api<{ state: State; account: boolean; newWarp?: boolean }>("/api/withdraw", "POST", { action: "check", email });
     setBusy(false);
     if (!r.ok) return setMsg(r.error);
     setState(r.data.state);
     setAccount(r.data.account);
+    setNewWarp(!!r.data.newWarp);
   };
 
   const request = async (kind: Kind) => {
@@ -114,6 +117,11 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
             <div className="space-y-2">
               <button data-block-id="B067" data-block-name="탈퇴 신청하기" className={btnPrimary} disabled={busy} onClick={() => request("withdraw")}>탈퇴 신청하기</button>
               <p className="text-[13px] leading-relaxed text-sub">탈퇴하면 로그인과 글 노출이 중단되고, 이름·전화번호 등 개인정보는 삭제돼요. 이메일 주소만 남아요.</p>
+              {newWarp && (
+                <p data-block-id="C468" data-block-name="워프 함께 탈퇴 안내" className="rounded-xl bg-bg px-4 py-3 text-[13px] font-semibold leading-relaxed text-ink">
+                  모두의카풀에서 탈퇴하면 워프 회원 정보도 함께 탈퇴 처리돼요. 워프 앱 계정은 운영팀이 7일 안에 정리해 드려요.
+                </p>
+              )}
             </div>
           </div>
         )}

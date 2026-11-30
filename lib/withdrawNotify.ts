@@ -34,8 +34,11 @@ export async function notifyNewWarpLeave(hit: NewWarpHit, kind: "withdraw" | "pu
     ["모두의카풀 회원번호", hit.memberCode || "계정 없음"],
     ["이메일", hit.email],
     ["처리 시각", when],
+    ...(kind === "withdraw"
+      ? ([["워프 계정 정리 기한", new Date(Date.now() + 9 * 3600_000 + 7 * 86400_000).toISOString().slice(0, 10) + " (7일 안, 회원에게 안내함)"]] as [string, string][])
+      : []),
   ];
-  const lead = `신워프 회원이 모두의카풀에서 ${label}를 확인했어요. 모두의카풀 쪽 처리는 끝났어요. 워프에서도 이 회원을 같은 방식으로 처리해 주세요.`;
+  const lead = `신워프 회원이 모두의카풀에서 ${label}를 확인했어요. 모두의카풀 쪽 처리는 끝났어요. 워프에서도 이 회원을 같은 방식으로 처리해 주세요.${kind === "withdraw" ? " 회원에게 '워프 앱 계정은 7일 안에 정리'라고 안내했어요." : ""}`;
   const link = `${siteUrl()}/admin`;
   const subject = `[모두의카풀] 신워프 회원 ${label} · ${hit.warpIds[0]}`;
   const html = `<div style="background:#F5F7FA;padding:24px 12px;font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#191F28">
