@@ -150,14 +150,26 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * OSM은 결과 주소에 시·군·구 이름이 들어 있을 때만 쓴다(엉뚱한 곳 방지). OSM은 1초에 1번만 묻는다.
  */
 export type Geo = { lat: number; lng: number; src?: "kakao" | "osm" };
+/** 시·도 낱말(서울·인천·경기·충청북도·전남광주통합특별시 …) */
+const PROVINCE = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청북|충청남|전라북|전라남|경상북|경상남|전남광주)(특별시|광역시|특별자치시|특별자치도|통합특별시|도|시)?$/;
+/**
+ * "계양3동 행정복지센터 인천 계양구 동양동 607-2"처럼 장소 이름 뒤에 주소가 붙은 글자에서 주소 부분(시·도 낱말부터)만 떼어 낸다.
+ * 워프동기화 붙여넣기 줄이 이 모양이라, 통째로 찾으면 못 찾거나 엉뚱한 지역(경북 경산시 계양동)으로 갔다(2026-12-01 사용자 지적).
+ */
+export function addressPart(s: string): string {
+  const parts = s.split(" ");
+  const i = parts.findIndex((p) => PROVINCE.test(p));
+  return i > 0 ? parts.slice(i).join(" ") : s;
+}
+
 export async function geocodeAddress(addr: string, deadline = Infinity): Promise<Geo | null | "late"> {
   const late = () => Date.now() > deadline;
-  const a = addr.replace(/\s*지하\s*/g, " ").replace(/\s+/g, " ").trim();
+  const a = addressPart(addr.replace(/\s*지하\s*/g, " ").replace(/\s+/g, " ").trim());
   if (a.length < 4) return null;
-  const k = await kakaoAddress(a);
-  if (k) return { ...k, src: "kakao" };
   const parts = a.split(" ");
   const must = (parts.find((p, i) => i > 0 && /(시|군|구)$/.test(p)) ?? "").replace(/(특별|광역|특별자치)?시$|군$|구$/, "");
+  const k = await kakaoAddress(a, must);
+  if (k) return { ...k, src: "kakao" };
   const tries = [a, parts.filter((p) => !/^\d/.test(p)).join(" "), parts.slice(0, Math.min(parts.length, 3)).join(" ")];
   const qs = [...new Set(tries)].filter((q) => q.split(" ").length >= 2);
   // Photon은 여러 개를 동시에 물어도 된다(먼저), OSM은 1초에 1번씩 줄 세운다

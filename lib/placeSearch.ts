@@ -303,12 +303,15 @@ export async function reversePlace(lat: number, lng: number, lang = "ko"): Promi
 }
 
 /** 주소 → 좌표(카카오 주소 검색). 카카오가 꺼져 있으면 null. */
-export async function kakaoAddress(q: string): Promise<{ lat: number; lng: number } | null> {
+export async function kakaoAddress(q: string, must = ""): Promise<{ lat: number; lng: number } | null> {
   const key = process.env.KAKAO_REST_KEY;
   if (!key || !kakaoOn()) return null;
-  const d = await get(`https://dapi.kakao.com/v2/local/search/address.json?size=1&query=${encodeURIComponent(q)}`, { Authorization: `KakaoAK ${key}` }).catch(() => null);
-  const x = d?.documents?.[0];
-  return x ? { lat: Number(x.y), lng: Number(x.x) } : null;
+  const d = await get(`https://dapi.kakao.com/v2/local/search/address.json?size=3&query=${encodeURIComponent(q)}`, { Authorization: `KakaoAK ${key}` }).catch(() => null);
+  // 확인용 낱말(시·군·구)을 주면 결과 주소에 그 낱말이 있는 것만 쓴다(2026-12-01: '계양3동 … 인천 계양구'가 경북 경산시 계양동으로 들어간 일)
+  for (const x of (d?.documents ?? []) as { x: string; y: string; address_name?: string }[]) {
+    if (!must || String(x.address_name ?? "").includes(must)) return { lat: Number(x.y), lng: Number(x.x) };
+  }
+  return null;
 }
 
 /** 주소 → 좌표(Photon, 초당 제한이 느슨해 먼저 묻는다). 결과의 시·군·구 이름에 확인용 낱말이 있어야 쓴다. */
