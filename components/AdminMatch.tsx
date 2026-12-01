@@ -150,3 +150,90 @@ function AdminMatchSheet({ post, d, toast, onClose }: { post: Post; d: Data; toa
     </Sheet>
   );
 }
+
+type Manage = {
+  status: string; regular: boolean; demo: boolean; auto: boolean; code: string; joined: boolean; reqs: number; accepted: number; createdAt: number;
+  sync: { warpId: string; kind: string; home: string; work: string; state: string } | null; pool: string | null;
+};
+
+/**
+ * 앱 안 관리자 글 관리(2026-12-01 사용자 지시): 관리자 메일 회원이 글 상세에서 바로 마감·다시 열기·삭제.
+ * 워프동기화 글이면 동기화 정보(고유번호·원래 주소)를 보여 주고, 지우면 그 동기화 줄은 '제외'되어 다시 올라가지 않는다.
+ */
+export function AdminPostTools({ post, toast, onDeleted, onChanged }: { post: Post; toast: (m: string) => void; onDeleted: () => void; onChanged: () => void }) {
+  const admin = useAdminMember();
+  const [d, setD] = useState<Manage | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [memo, setMemo] = useState("");
+  if (!admin) return null;
+  const load = async () => {
+    const r = await api<Manage>(`/api/admin/post-manage?post=${post.id}`);
+    if (!r.ok) return toast(r.error);
+    setD(r.data);
+  };
+  const act = async (action: "close" | "open" | "delete") => {
+    setBusy(action);
+    const r = await api("/api/admin/post-manage", "POST", { postId: post.id, action, memo });
+    setBusy("");
+    if (!r.ok) return toast(r.error);
+    if (action === "delete") {
+      toast("글을 삭제했어요.");
+      onDeleted();
+      return;
+    }
+    toast(action === "close" ? "글을 마감했어요." : "글을 다시 열었어요.");
+    onChanged();
+    load();
+  };
+  return (
+    <div data-block-id="C475" data-block-name="관리자 글 관리" className="rounded-xl border border-dashed border-line bg-white p-3">
+      <button type="button" data-block-id="B537" data-block-name="관리자 글 관리 열기" className="flex w-full items-center justify-between text-left text-[14px] font-semibold text-sub"
+        onClick={() => { setOpen(!open); if (!d) load(); }}>
+        <span>관리자 · 글 관리 (마감·삭제)</span>
+        <span aria-hidden>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div className="mt-3 space-y-3 text-[14px]">
+          {!d ? (
+            <p className="text-sub">불러오는 중…</p>
+          ) : (
+            <>
+              <ul className="space-y-1 rounded-lg bg-bg px-3 py-2 text-[13px] text-sub">
+                <li>글쓴이 <b className="text-ink">{d.code || "-"}</b> · {d.joined ? "가입 완료" : "가입 미완료"} · 상태 <b className="text-ink">{d.status === "closed" ? "마감" : d.status === "progress" ? "진행 중" : "게시 중"}</b></li>
+                <li>신청 {d.reqs}건{d.accepted ? ` (수락 ${d.accepted})` : ""}{d.auto ? " · 자동 등록 글" : ""}{d.demo ? " · 임시글" : ""}{d.pool ? ` · 정기 매칭 ${d.pool}` : ""}</li>
+                {d.sync ? (
+                  <li className="text-ink">워프동기화 글 · 고유번호 {d.sync.warpId}{d.sync.kind === "regular" ? " · 정기" : ""}<br /><span className="text-sub">원래 주소: {d.sync.home} → {d.sync.work}</span></li>
+                ) : (
+                  <li>앱에서 올린 글</li>
+                )}
+              </ul>
+              <div className="grid grid-cols-2 gap-2">
+                {d.status === "closed" ? (
+                  <button type="button" aria-busy={busy === "open"} disabled={!!busy} className="rounded-xl border border-line bg-white py-2.5 font-semibold" onClick={() => act("open")}>다시 열기</button>
+                ) : (
+                  <button type="button" data-block-id="B538" data-block-name="관리자 글 마감" aria-busy={busy === "close"} disabled={!!busy} className="rounded-xl border border-line bg-white py-2.5 font-semibold" onClick={() => act("close")}>마감하기</button>
+                )}
+                <button type="button" data-block-id="B539" data-block-name="관리자 글 삭제" disabled={!!busy} className="rounded-xl border border-warn bg-white py-2.5 font-semibold text-warn" onClick={() => setConfirmDel(true)}>글 삭제</button>
+              </div>
+              {confirmDel && (
+                <div className="space-y-2 rounded-xl bg-warnSoft p-3">
+                  <p className="text-[13px] leading-relaxed text-warn">
+                    삭제하면 되돌릴 수 없어요.{d.reqs ? ` 이 글의 신청 ${d.reqs}건과 대화도 함께 지워져요 — 신청이 있으면 마감이 더 안전해요.` : ""}{d.sync ? " 워프동기화 줄은 '제외'로 바뀌어 다시 올라가지 않아요." : ""}
+                  </p>
+                  <input className="w-full rounded-lg border border-line bg-white px-3 py-2 text-[16px]" maxLength={200} placeholder="사유 (선택, 예: 주소 잘못 붙여넣음)" value={memo} onChange={(e) => setMemo(e.target.value)} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" disabled={!!busy} className="rounded-xl border border-line bg-white py-2.5 font-semibold" onClick={() => setConfirmDel(false)}>취소</button>
+                    <button type="button" data-block-id="B540" data-block-name="관리자 글 삭제 확인" aria-busy={busy === "delete"} disabled={!!busy} className="rounded-xl bg-warn py-2.5 font-semibold text-white" onClick={() => act("delete")}>삭제하기</button>
+                  </div>
+                </div>
+              )}
+              <p className="text-[12px] text-sub">관리자에게만 보여요 · 처리 기록은 관리자 운영 기록에 남아요</p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,6 +2,7 @@
 import { needPush } from "@/lib/pushGate";
 const MatchButton = dynamic(() => import("./MatchSheet").then((m) => m.MatchButton), { ssr: false });
 const AdminMatchButton = dynamic(() => import("./AdminMatch").then((m) => m.AdminMatchButton), { ssr: false });
+const AdminPostTools = dynamic(() => import("./AdminMatch").then((m) => m.AdminPostTools), { ssr: false });
 const WithMe = dynamic(() => import("./WithMe"), { ssr: false });
 const NoteSend = dynamic(() => import("./Notes").then((m) => m.NoteSend), { ssr: false });
 import dynamic from "next/dynamic";
@@ -883,6 +884,7 @@ export function PostDetail({
         })()}
         {noteOpen && <NoteSend postId={post.id} toName={post.owner || t("회원")} route={`${post.origin} → ${post.dest}`} senderRole={post.role === "driver" ? "rider" : "driver"} onClose={() => setNoteOpen(false)} toast={toast} />}
         {user && !sample && <AdminOnly><AdminMatchButton post={post} toast={toast} /></AdminOnly>}
+        {user && !sample && <AdminOnly><AdminPostTools post={post} toast={toast} onDeleted={() => { onChanged(); onClose(); }} onChanged={onChanged} /></AdminOnly>}
         <button data-block-id="B013" data-block-name="공유" className="w-full text-[15px] text-sub underline" onClick={share}>{t("이 카풀 공유하기")}</button>
         {user && !sample && !post.mine && post.ownerId && (
           <button data-block-id="B016" data-block-name="회원 차단" disabled={busy} className="w-full text-[14px] text-sub underline" onClick={() => onBlock(post.ownerId as string, post.owner)}>{t("이 회원 차단")}</button>
