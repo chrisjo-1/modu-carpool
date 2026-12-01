@@ -208,7 +208,22 @@ export default function PlaceField({
       </div>
       {noPlace && !pinAt && (
         <div data-block-id={`${blockId}-warn`} data-block-name="위치 미선택 안내" className="space-y-2 rounded-xl bg-warnSoft px-4 py-3">
-          <p className="text-[14px] leading-relaxed text-warn">{t("목록에서 장소를 고르거나 지도에서 위치를 찍어 주세요. 이름만 적으면 지역 표시·가까운 순·지도에 나오지 않을 수 있어요.")}</p>
+          <p className="text-[14px] leading-relaxed text-warn">
+            {t("적은 그대로는 저장되지 않아요. 가장 가까운 장소를 고르거나 지도에서 찍어 주세요.")}
+            <span className="block text-[13px] text-sub">{t("정확한 만남 장소(아파트 동·출구 등)는 매칭된 뒤 채팅에서 정하면 돼요.")}</span>
+          </p>
+          {items.length > 0 && (
+            <ul data-block-id={`${blockId}-near`} data-block-name="가까운 장소 후보" className="space-y-1.5">
+              {items.slice(0, 3).map((i, n) => (
+                <li key={`${i.lat},${i.lng},${n}`}>
+                  <button type="button" onClick={() => pick(i)} className="block w-full rounded-xl bg-white px-3 py-2 text-left">
+                    <span className="block text-[14px] font-semibold">{i.name}</span>
+                    {i.address && <span className="block truncate text-[12px] text-sub">{i.address}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <button type="button" data-block-id="B409" data-block-name="지도에서 위치 찍기" onClick={openPin} className="w-full rounded-xl bg-white py-2.5 text-[15px] font-semibold text-accent">
             {t("지도에서 위치 찍기")}
           </button>
@@ -218,7 +233,7 @@ export default function PlaceField({
         <>
           <PinMap lat={hasPin ? (value.lat as number) : pinAt.lat} lng={hasPin ? (value.lng as number) : pinAt.lng} zoom={pinAt.zoom} onMove={pinMoved} />
           <p className={`text-[13px] ${hasPin ? "text-sub" : "font-semibold text-warn"}`}>
-            {hasPin ? t("위치를 저장했어요. 핀을 끌어 더 정확히 맞출 수 있어요.") : t("지도를 움직여 그 장소를 찾은 뒤, 그 자리를 눌러 주세요.")}
+            {hasPin ? t("위치를 저장했어요. 핀을 끌어 더 정확히 맞출 수 있어요.") : t("지도를 움직여 그 근처를 찾은 뒤, 그 자리를 눌러 주세요. 눌러야 저장돼요.")}
           </p>
         </>
       )}

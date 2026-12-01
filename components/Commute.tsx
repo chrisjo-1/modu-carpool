@@ -1,4 +1,5 @@
 "use client";
+import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
 import { useEffect, useRef, useState } from "react";
 import { dayName } from "@/lib/i18n";
 import { priceAllowedRegular } from "@/lib/time";
@@ -151,6 +152,10 @@ export default function CommuteSheet({
     e.preventDefault();
     // 지하철은 아래 '앉아가기 저장' 버튼으로 따로 저장한다.
     if (subwayOpen) return;
+    if (!hasCoord(origin) || !hasCoord(dest)) {
+      document.getElementById(!hasCoord(origin) ? "F060" : "F061")?.focus();
+      return toast(t(PLACE_PICK_MSG));
+    }
     if (role === "driver" && !carOk) return setCarGate(true);
     setBusy(true);
     const r = await api<{ updated: boolean; credit?: number; both?: boolean; legs?: string }>("/api/posts", "PUT", {

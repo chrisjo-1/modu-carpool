@@ -1,4 +1,5 @@
 "use client";
+import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
 import { useEffect, useState } from "react";
 import { estimate, type FareEstimate } from "@/lib/fare";
 import type { Place, User } from "@/lib/types";
@@ -45,7 +46,8 @@ export default function CommuteOnboard({ user, onDone, toast }: { user: User | n
     };
   }, [routeOk, origin.lat, origin.lng, dest.lat, dest.lng]);
 
-  const routeNamed = origin.name.trim().length >= 2 && dest.name.trim().length >= 2;
+  // 이름만 적고 목록·지도에서 고르지 않은 장소는 저장하지 않는다(2026-12-01 사용자 지시)
+  const routeNamed = origin.name.trim().length >= 2 && dest.name.trim().length >= 2 && hasCoord(origin) && hasCoord(dest);
   const timeValid = toMinutes(timeGo) >= 0;
   // 정기카풀 시간대 규칙과 같은 기준(서버와 공유): 시간대 안이면 금액을 적고, 밖이면 무료.
   const allowed = kind === "commute" && timeValid && priceAllowedRegular("12345", timeGo, "");
@@ -57,7 +59,7 @@ export default function CommuteOnboard({ user, onDone, toast }: { user: User | n
   // 아직 빠진 필수 항목을 버튼 위에 적어 준다(버튼이 왜 안 눌리는지 알 수 있게).
   const missing: string[] = [];
   if (kind === "") missing.push(t("출퇴근 종류"));
-  if (kind !== "" && !routeNamed) missing.push(t("출발지·도착지"));
+  if (kind !== "" && !routeNamed) missing.push(t("출발지·도착지(목록에서 고르기)"));
   if (kind === "commute") {
     if (role === "") missing.push(t("운전·탑승 선택"));
     if (!timeValid) missing.push(t("출근 시간"));

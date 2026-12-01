@@ -1,3 +1,4 @@
+import { PLACE_PICK_MSG } from "@/lib/placeRule";
 import { notifyRouteAlerts } from "@/lib/alerts";
 import { CAR_REQUIRED, carReady } from "@/lib/car";
 import { grant } from "@/lib/credits";
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
   if (origin.length < 2 || dest.length < 2) return json({ error: "주요 이동경로(출발지·도착지)를 입력해 주세요." }, 400);
   const [oLat, oLng] = coord(b.originLat, b.originLng);
   const [dLat, dLng] = coord(b.destLat, b.destLng);
+  if (oLat == null || oLng == null || dLat == null || dLng == null) return json({ error: PLACE_PICK_MSG }, 400);
   const timeGo = kind === "commute" ? text(b.timeGo, 5) : "";
   // 금액은 정기카풀 시간대 규칙(평일 출퇴근 시간대)에 맞을 때만 받는다. 아니면 무료 카풀로 올린다.
   const allowed = kind === "commute" && priceAllowedRegular("12345", timeGo, "");

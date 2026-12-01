@@ -1,4 +1,5 @@
 "use client";
+import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
 import { nextSameSlot, slotLabel } from "@/lib/repost";
 import { useEffect, useRef, useState } from "react";
 import { priceAllowedAt } from "@/lib/time";
@@ -83,6 +84,11 @@ export default function PostForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // 목록·지도에서 고르지 않고 적기만 한 장소는 저장하지 않는다(매칭·지도에서 빠짐). 세부 장소는 채팅에서.
+    if (!hasCoord(origin) || !hasCoord(dest)) {
+      document.getElementById(!hasCoord(origin) ? (initial ? "F070" : "F020") : initial ? "F071" : "F021")?.focus();
+      return toast(t(PLACE_PICK_MSG));
+    }
     if (role === "driver" && !carOk) return setCarGate(true);
     // 운전자 글은 위치 권한을 허용해야 올릴 수 있다. 권한을 요청하고, 받은 위치를 서버에 기록한다.
     if (role === "driver") {

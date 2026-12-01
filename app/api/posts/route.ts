@@ -1,3 +1,4 @@
+import { PLACE_PICK_MSG } from "@/lib/placeRule";
 import { maybeRunWarpSync } from "@/lib/warpSync";
 import { maybeRunAutoMail } from "@/lib/mailAuto";
 import { maybeRunKakaoJob } from "@/lib/kakao";
@@ -230,6 +231,7 @@ function oneTime(b: Record<string, unknown>) {
   const [oLat, oLng] = coord(b.originLat, b.originLng);
   const [dLat, dLng] = coord(b.destLat, b.destLng);
   if (origin.length < 2 || dest.length < 2) return { error: "출발지와 도착지를 입력해 주세요." };
+  if (oLat == null || oLng == null || dLat == null || dLng == null) return { error: PLACE_PICK_MSG };
   if (Number.isNaN(departAt.getTime()) || departAt.getTime() < Date.now() - 3600_000 || departAt.getTime() > Date.now() + 90 * 86400_000)
     return { error: "출발 일시를 확인해 주세요." };
   if (!(seats >= 1 && seats <= 6)) return { error: "인원은 1~6명으로 입력해 주세요." };
@@ -289,6 +291,7 @@ export async function PUT(req: Request) {
   const [oLat, oLng] = coord(b.originLat, b.originLng);
   const [dLat, dLng] = coord(b.destLat, b.destLng);
   if (origin.length < 2 || dest.length < 2) return json({ error: "출발지와 도착지를 입력해 주세요." }, 400);
+  if (oLat == null || oLng == null || dLat == null || dLng == null) return json({ error: PLACE_PICK_MSG }, 400);
   if (!validDays(days)) return json({ error: "출퇴근 요일을 하나 이상 골라 주세요." }, 400);
   // 올릴 길: go(출근만) · both(출근·퇴근) · back(퇴근만, 2026-11-05 사용자 요청). 예전 화면은 퇴근 시각 유무로 판단.
   const legs: "go" | "both" | "back" = b.legs === "go" || b.legs === "both" || b.legs === "back" ? b.legs : timeBack ? "both" : "go";

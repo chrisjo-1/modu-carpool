@@ -1,4 +1,5 @@
 "use client";
+import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
 import { needPush } from "@/lib/pushGate";
 import { useEffect, useState } from "react";
 import { type Place, type Post } from "@/lib/types";
@@ -394,6 +395,8 @@ function QuickCall({ cost, radius, callsLeft, onBack, onDone, toast, fromPick = 
   const send = async () => {
     setErr("");
     if (!dest.name.trim()) return setErr(t("도착지를 골라 주세요."));
+    // 적기만 하고 고르지 않은 장소는 보내지 않는다(출발지는 비우면 현재 위치)
+    if (!hasCoord(dest) || (origin.name.trim() && !hasCoord(origin))) return setErr(t(PLACE_PICK_MSG));
     if (needPush()) return;
     setBusy(true);
     const here = await currentHere();

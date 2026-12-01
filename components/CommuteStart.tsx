@@ -1,4 +1,5 @@
 "use client";
+import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
 import { useState } from "react";
 import type { Place } from "@/lib/types";
 import PlaceField from "./PlaceField";
@@ -13,7 +14,7 @@ export default function CommuteStart({ onNext, onClose, locked = false, toast }:
   const empty: Place = { name: "", lat: null, lng: null };
   const [origin, setOrigin] = useState<Place>(empty);
   const [dest, setDest] = useState<Place>(empty);
-  const ready = origin.name.trim().length >= 2 && dest.name.trim().length >= 2;
+  const ready = origin.name.trim().length >= 2 && dest.name.trim().length >= 2 && hasCoord(origin) && hasCoord(dest);
 
   return (
     <Sheet title={t("출퇴근 카풀")} blockId="S301" onClose={onClose} locked={locked}>
@@ -25,6 +26,7 @@ export default function CommuteStart({ onNext, onClose, locked = false, toast }:
         <PlaceField blockId="F301" label={t("출발지")} placeholder={t("예: 수원 영통역")} value={origin} onChange={setOrigin} locate toast={toast} />
         <PlaceField blockId="F302" label={t("도착지")} placeholder={t("예: 강남역")} value={dest} onChange={setDest} toast={toast} />
         <div className="space-y-2 pt-1">
+          {!ready && origin.name.trim().length >= 2 && dest.name.trim().length >= 2 && <p className="text-[13px] text-warn">{t(PLACE_PICK_MSG)}</p>}
           <button type="button" data-block-id="B301" data-block-name="출퇴근 다음" className={btnPrimary} disabled={!ready} onClick={() => onNext(origin, dest)}>{t("다음")}</button>
         </div>
       </div>
