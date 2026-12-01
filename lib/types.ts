@@ -32,6 +32,8 @@ export type Post = {
   destArea?: string;
   /** 운전자 글일 때 작성자의 운전자 등급 */
   ownerTier?: DriverTier | "";
+  /** 운전자 차량 사진이 있는지(사진 자체는 수락된 대화방에서만) */
+  hasCarPhoto?: boolean;
   /** 키워드: 표시용 이름과 묶음(gift·driver·rider), 수정용 id */
   tags?: { label: string; group: string }[];
   tagIds?: string[];

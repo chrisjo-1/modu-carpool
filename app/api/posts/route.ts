@@ -154,7 +154,8 @@ export async function GET(req: Request) {
       ownerCode: r.owner_code || "",
       ownerBio: r.owner_bio,
       ownerPhoto: photoUrl(r.user_id, r.photo_v),
-      carPhoto: r.role === "driver" ? carPhotoUrl(r.user_id, r.car_v) : "",
+      hasCarPhoto: r.role === "driver" && Number(r.car_v) > 0,
+      carPhoto: "", // 차량 사진은 글에 보이지 않고 수락된 대화방 [차량 확인하기]에서만(2026-12-01 사용자 지시)
       ownerTier: r.role === "driver" ? driverTier({ carNo: r.owner_car_no, carPhoto: carPhotoUrl(r.user_id, r.car_v), photo: photoUrl(r.user_id, r.photo_v), tierSet: r.owner_tier_set }) : "",
       role: r.role,
       kind: r.kind,

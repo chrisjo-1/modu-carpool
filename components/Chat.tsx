@@ -443,6 +443,7 @@ export function ChatRoom({
 
   // 별을 누르면 바로 저장하지 않고, 카풀을 마친 뒤 남겨 달라는 안내 창을 먼저 띄운다.
   const [askStars, setAskStars] = useState(0);
+  const [carOpen, setCarOpen] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
   const notYet = !thread.regular && thread.departAt > Date.now();
   const rate = async (n: number) => {
@@ -536,14 +537,23 @@ export function ChatRoom({
             <Route origin={thread.origin} dest={thread.dest} originArea={thread.originArea} destArea={thread.destArea} />
           </div>
           {(thread.otherCarNo || thread.otherCarPhoto) && (
-            <div data-block-id="C036" data-block-name="상대 차량" className="flex items-center gap-3">
-              {thread.otherCarPhoto && (
-                <a href={thread.otherCarPhoto} target="_blank" rel="noopener noreferrer" className="shrink-0">
+            <div data-block-id="C036" data-block-name="상대 차량" className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p><span className="text-sub">{t("차량번호")}: </span><b className="num">{thread.otherCarNo || t("미등록")}</b></p>
+                {thread.otherCarPhoto && (
+                  <button type="button" data-block-id="B541" data-block-name="차량 확인하기" aria-expanded={carOpen} onClick={() => setCarOpen((v) => !v)}
+                    className="min-h-0 shrink-0 rounded-xl border border-accent bg-white px-3 py-1.5 text-[14px] font-semibold text-accent">
+                    🚗 {carOpen ? t("차량 사진 닫기") : t("차량 확인하기")}
+                  </button>
+                )}
+              </div>
+              {carOpen && thread.otherCarPhoto && (
+                <div className="space-y-1">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={thread.otherCarPhoto} alt={t("상대 차량 사진")} className="h-12 w-16 rounded-lg border border-line object-cover" />
-                </a>
+                  <img src={thread.otherCarPhoto} alt={t("상대 차량 사진")} className="max-h-64 w-full rounded-xl border border-line bg-white object-contain" />
+                  <p className="text-[13px] text-sub">{t("탈 때 차량번호와 사진이 같은지 꼭 확인해 주세요.")}</p>
+                </div>
               )}
-              <p><span className="text-sub">{t("차량번호")}: </span><b className="num">{thread.otherCarNo || t("미등록")}</b></p>
             </div>
           )}
           <p><span className="text-sub">{t("상대 연락 수단")}: </span><b className="break-all">{thread.contact ? `${thread.contactType ? `${t(contactLabel(thread.contactType))} · ` : ""}${thread.contact}` : t("등록된 연락 수단이 없어요.")}</b></p>

@@ -31,7 +31,7 @@ export async function GET(req: Request) {
         name: u[0].name || "회원",
         bio: u[0].bio,
         photo: photoUrl(id, u[0].photo_v),
-        carPhoto: carPhotoUrl(id, u[0].car_v),
+        carPhoto: "", // 차량 사진은 수락된 대화방에서만
         tier: driverTier({ carNo: u[0].car_no, carPhoto: carPhotoUrl(id, u[0].car_v), photo: photoUrl(id, u[0].photo_v), tierSet: u[0].tier_set }),
         me: id === me,
         blockedByMe: mine.length > 0,
