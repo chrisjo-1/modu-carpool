@@ -755,6 +755,20 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`alter table posts add column if not exists rider_mail_at timestamptz`;
   await sql`alter table posts add column if not exists rider_mail_sent int`;
   await sql`create index if not exists posts_rider_mail_idx on posts (created_at desc) where role = 'rider' and rider_mail_at is null`;
+  // 자동 등록(2026-12-01 사용자 지시 '지정한 요일·시간에 자동으로 게시물이 등록되고 가능한 운전자에게 알림')
+  await sql`create table if not exists auto_posts (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    role text not null, kind text not null default 'commute', price int not null default 0,
+    origin text not null, dest text not null,
+    origin_lat double precision, origin_lng double precision, dest_lat double precision, dest_lng double precision,
+    seats int not null default 1, note text not null default '', tags text[] not null default '{}',
+    days text not null, time_go text not null, lead_hours int not null default 0,
+    until date not null, active boolean not null default true,
+    last_for date, last_post_id uuid, asked_at timestamptz,
+    created_at timestamptz not null default now())`;
+  await sql`create index if not exists auto_posts_active_idx on auto_posts (active) where active`;
+  await sql`alter table posts add column if not exists auto_id uuid`;
   // 마음 상담 예약. 응답 원문은 저장하지 않고 지수·단계만. 상담 시각이 지나고 180일 뒤 지운다(maintainData).
   await sql`create table if not exists ops_log (
     id bigserial primary key,

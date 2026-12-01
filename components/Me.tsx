@@ -21,6 +21,7 @@ import ChangeEmail from "./ChangeEmail";
 const Withdraw = dynamic(() => import("./Withdraw"), { ssr: false });
 const ContractSheet = dynamic(() => import("./Contract"), { ssr: false });
 const MyContracts = dynamic(() => import("./Contract").then((m) => m.MyContracts), { ssr: false });
+const AutoPostList = dynamic(() => import("./AutoPosts").then((m) => m.AutoPostList), { ssr: false });
 import { Avatar, TierBadge, Card, Icon, Segment, Sheet, Tag, api, btnGhost, btnPrimary, field, scheduleText, useLang, useT } from "./ui";
 import { shrinkCar } from "./CarInput";
 import { shrinkProfile } from "@/lib/profilePhoto";
@@ -537,6 +538,9 @@ export default function Me({
                   ))}
                 </Card>
               )}
+            </Fold>
+            <Fold id="auto" blockId="B536" title={t("자동 등록")} summary={t("정한 요일마다 자동으로")}>
+              <AutoPostList toast={toast} />
             </Fold>
             <Fold id="contracts" blockId="C417" title={t("내 계약서")} summary={t("정기카풀")}>
               <MyContracts onOpen={setContractReq} />

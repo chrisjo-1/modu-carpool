@@ -7,6 +7,7 @@ import { maybeRunSafetyChecks } from "@/lib/safetyJob";
 import { maybeExpireCalls } from "@/lib/call";
 import { maybeExpireNotes } from "@/lib/notes";
 import { maybeRunRiderMail } from "@/lib/riderMail";
+import { maybeRunAutoPosts } from "@/lib/autoPost";
 import { maybeFillWarpGeo } from "@/lib/warpPool";
 import { driverTier } from "@/lib/types";
 import { notifyRouteAlerts } from "@/lib/alerts";
@@ -210,6 +211,7 @@ export async function GET(req: Request) {
     after(() => maybeExpireCalls().catch((e) => console.error("[call-expire]", e)));
     after(() => maybeExpireNotes().catch((e) => console.error("[note-expire]", e)));
     after(() => maybeRunRiderMail().catch((e) => console.error("[rider-mail]", e)));
+    after(() => maybeRunAutoPosts().catch((e) => console.error("[auto-post]", e)));
     after(() => maybeRunSafetyChecks().catch((e) => console.error("[safety-job]", e)));
     after(() => maybeFillWarpGeo().catch((e) => console.error("[warp-geo-job]", e)));
     after(() => maybeRunKakaoJob().catch((e) => console.error("[kakao]", e)));

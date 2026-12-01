@@ -203,7 +203,8 @@ export async function notifyMatches(postId: string) {
     if (dup.length) continue;
     const who = mine.role === "driver" ? "운전자" : "탑승자";
     await sendPush(m.userId, {
-      title: `같은 길 ${who} 카풀이 새로 올라왔어요`,
+      // 요일·시간까지 맞는 상대에게는 그렇게 알린다(2026-12-01 자동 등록과 함께)
+      title: m.timeFit ? `요일·시간도 맞는 ${who} 카풀이 올라왔어요` : `같은 길 ${who} 카풀이 새로 올라왔어요`,
       body: `매칭 ${m.chance}% · ${mine.origin} → ${mine.dest}`,
       url: `/?p=${mine.id}`,
       tag: `match-${mine.id}`,

@@ -1,4 +1,5 @@
 "use client";
+import { AutoSetup, type AutoSetupValue } from "./AutoPosts";
 import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
 import { nextSameSlot, slotLabel } from "@/lib/repost";
 import { useEffect, useRef, useState } from "react";
@@ -70,6 +71,8 @@ export default function PostForm({
   const [tags, setTags] = useState<string[]>(src?.tagIds ?? []);
   const [busy, setBusy] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
+  // 자동 등록(2026-12-01): 새 1회 글을 올리면서 매주 같은 요일·시각에 자동으로 올리기
+  const [auto, setAuto] = useState<AutoSetupValue>({ on: false, days: "", leadHours: 0, weeks: 4 });
   // 운전자 글은 차량번호와 차량 사진이 있어야 올릴 수 있다.
   const [carGate, setCarGate] = useState(false);
   const carOk = !!user?.carNo && !!user?.carPhoto;
@@ -89,6 +92,7 @@ export default function PostForm({
       document.getElementById(!hasCoord(origin) ? (initial ? "F070" : "F020") : initial ? "F071" : "F021")?.focus();
       return toast(t(PLACE_PICK_MSG));
     }
+    if (!initial && auto.on && !auto.days) return toast(t("자동으로 올릴 요일을 하나 이상 골라 주세요."));
     if (role === "driver" && !carOk) return setCarGate(true);
     // 운전자 글은 위치 권한을 허용해야 올릴 수 있다. 권한을 요청하고, 받은 위치를 서버에 기록한다.
     if (role === "driver") {
@@ -122,7 +126,13 @@ export default function PostForm({
       setNote("");
     }
     const credit = !initial && r.data.credit ? ` +${r.data.credit.toLocaleString("ko-KR")} ${t("크레딧")}` : "";
-    toast(t(initial ? "글을 수정했어요." : "카풀을 등록했어요.") + credit);
+    let autoMsg = "";
+    if (!initial && auto.on && r.data.id) {
+      const a = await api<{ until: string }>("/api/auto-posts", "POST", { postId: r.data.id, days: auto.days, leadHours: auto.leadHours, weeks: auto.weeks });
+      autoMsg = a.ok ? ` · ${t("자동 등록을 켰어요")}(${a.data.until}${t("까지")})` : ` · ${t(a.error)}`;
+      setAuto({ on: false, days: "", leadHours: 0, weeks: 4 });
+    }
+    toast(t(initial ? "글을 수정했어요." : "카풀을 등록했어요.") + credit + autoMsg);
     onDone(initial ? undefined : (r.data as { id?: string }).id);
   };
 
@@ -179,6 +189,8 @@ export default function PostForm({
       <Card data-block-id="C060" data-block-name="키워드" className="p-5">
         <TagPicker role={role} cost={kind === "commute" && !(cost === "fixed" && !allowed) ? cost : "free"} value={tags} onChange={setTags} />
       </Card>
+
+      {!initial && <AutoSetup value={auto} onChange={setAuto} role={role} firstDay={String(new Date(at).getDay())} />}
 
       <Card className="p-5">
         <label className="block text-sm text-sub">
