@@ -57,6 +57,8 @@ const THREADS_CACHE = "modu.threads";
 /** seo: 홈 아래 서비스 소개(서버에서 그린 내용, 찾기 탭에서만 보임) */
 export default function App({ seo }: { seo?: React.ReactNode } = {}) {
   const [tab, setTab] = useState<Tab>("home");
+  // 채팅 탭 안 칸: 대화·받은 신청·보낸 신청(2026-12-01 신청 관리)
+  const [chatView, setChatView] = useState<"chat" | "received" | "sent">("chat");
   // 지하철 탭을 보여 줄지(앉아가기 열림 또는 관리자). 첫 화면을 막지 않도록 뒤에서 불러온다.
   const [seatVisible, setSeatVisible] = useState(false);
   useEffect(() => {
@@ -389,6 +391,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
       }
       // 푸시·메일 알림에서 들어온 경우: ?tab=chat 이면 채팅 탭, ?room=신청ID 면 그 대화방
       if (q.get("tab") === "chat" || q.get("room")) setTab("chat");
+      if (q.get("view") === "received" || q.get("view") === "sent") setChatView(q.get("view") as "received" | "sent");
       if (q.get("tab") === "me") setTab("me");
       if (q.get("tab") === "subway") setTab("subway");
       if (q.get("room")) setWantRoom(q.get("room") as string);
@@ -673,7 +676,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
           {tab === "home" && seo}
           {tab === "post" && <PostForm key={repostFrom?.id ?? "new"} copy={repostFrom ?? undefined} onCopy={(p) => setRepostFrom(p)} user={user} enabled={enabled} goLogin={goLogin} toast={setToastMsg} onRegular={openRegular} onDone={async (id) => { setRepostFrom(null); await refresh(); setTab("home"); if (!id) return; const r = await api<{ posts: Post[] }>("/api/posts?mine=1"); const made = r.ok && r.data.posts.find((p) => p.id === id); if (made) setOpen(made); }} />}
           {tab === "subway" && seatVisible && <SubwayTab user={user ?? null} toast={setToastMsg} start={subwayStart} onSettings={() => setCommute({ post: null, onboarding: false, startMode: "subway" })} />}
-          {tab === "chat" && <Chat user={user} enabled={enabled} threads={threads} onChanged={loadThreads} openRoom={(id) => { setWantRoom(id); loadThreads(); }} goLogin={goLogin} openChat={openChat} openPost={async (postId) => {
+          {tab === "chat" && <Chat view={chatView} onView={setChatView} user={user} enabled={enabled} threads={threads} onChanged={loadThreads} openRoom={(id) => { setWantRoom(id); loadThreads(); }} goLogin={goLogin} openChat={openChat} openPost={async (postId) => {
             // 받은 신청: 내 글 목록에서 찾아 글 상세(수락·거절 버튼)를 연다.
             // 보낸 신청(남의 글)은 내 글 목록에 없으니 그 글 하나를 받아 연다(2026-11-25 '그런 글이 없다고 나와' 수정).
             const r = await api<{ posts: Post[] }>("/api/posts?mine=1");
@@ -681,7 +684,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
             if (hit) setOpen(hit);
             else await openPostById(postId);
           }} push={push} toast={setToastMsg} />}
-          {tab === "me" && <Me user={user} enabled={enabled} setUser={(u) => { setUser(u); if (!u) { setPreview(false); setTab("home"); } }} setLang={setLang} onOpen={setOpen} version={version} toast={setToastMsg} onCommute={(post, onboarding) => setCommute({ post, onboarding })} onChanged={refresh} onProfile={setMember} feedbackFirst={feedbackFirst} onEdit={(p) => (p.regular ? setCommute({ post: p, onboarding: false }) : setEditing(p))} onRepost={repostOn ? startRepost : undefined} push={push} onCounsel={() => setCounselOpen(true)} />}
+          {tab === "me" && <Me user={user} enabled={enabled} setUser={(u) => { setUser(u); if (!u) { setPreview(false); setTab("home"); } }} setLang={setLang} onOpen={setOpen} version={version} toast={setToastMsg} onCommute={(post, onboarding) => setCommute({ post, onboarding })} onChanged={refresh} onProfile={setMember} feedbackFirst={feedbackFirst} onEdit={(p) => (p.regular ? setCommute({ post: p, onboarding: false }) : setEditing(p))} onRepost={repostOn ? startRepost : undefined} push={push} onCounsel={() => setCounselOpen(true)} onRequests={(v) => { setChatView(v); setTab("chat"); loadThreads(); }} reqCounts={{ received: threads.filter((x) => x.iAmOwner && x.status === "pending").length, sent: threads.filter((x) => !x.iAmOwner && x.status === "pending").length }} />}
         </main>
 
         <nav aria-label={t("하단 메뉴")} className="safe-b fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur">

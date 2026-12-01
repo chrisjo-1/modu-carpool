@@ -21,7 +21,7 @@ export async function GET() {
              ou.photo_v as owner_pv, ru.photo_v as req_pv, ou.car_no as owner_car, ou.car_v as owner_cv, ru.car_no as req_car, ru.car_v as req_cv, ou.tier_set as owner_ts, ru.tier_set as req_ts,
              ou.name as owner_name, ou.contact as owner_contact, ou.contact_type as owner_ctype,
              ru.name as req_name, ru.contact as req_contact, ru.contact_type as req_ctype, ru.bio as req_bio,
-             coalesce(rv.stars, 0) as my_stars, (p.regular or p.depart_at < now()) as passed,
+             coalesce(rv.stars, 0) as my_stars, (p.regular or p.depart_at < now()) as passed, (not p.regular and p.depart_at < now()) as ended, p.status as post_status,
              (p.regular and r.status = 'accepted' and exists (select 1 from contracts ct where ct.request_id = r.id and ct.status = 'signed')) as signed,
              lm.body as last_body, lm.has_image as last_image, lm.created_at as last_at, (lm.user_id = ${me}) as last_mine,
              (select count(*)::int from messages u where u.request_id = r.id and u.user_id <> ${me}
@@ -74,6 +74,10 @@ export async function GET() {
           canRate: accepted && !!r.passed,
           myStars: r.my_stars,
           signed: r.signed === true,
+          // 신청 관리(2026-12-01): 신청 시각·끝난 글·마감한 글
+          requestedAt: new Date(r.created_at as string).getTime(),
+          ended: r.ended === true,
+          postClosed: r.post_status === "closed",
           last: r.last_at ? { text: String(r.last_body ?? ""), image: !!r.last_image, mine: !!r.last_mine, at: new Date(r.last_at as string).getTime() } : null,
           unread: accepted ? Number(r.unread) : 0,
           // 차량번호는 신청이 수락된 상대에게만 보인다.
@@ -123,7 +127,7 @@ export async function POST(req: Request) {
       await Promise.all([
         notify(String(post[0].user_id), "request", String(who[0]?.name ?? ""), route, text(b.message, 300)),
         post[0].source === "warp" ? warpRequestMail(String(post[0].user_id), String(who[0]?.name ?? ""), route, text(b.message, 300)) : null,
-        sendPush(String(post[0].user_id), { title: "카풀 신청이 왔어요", body: pushText.cut(`${who[0]?.name || "회원"}님 · ${route}`, 120), url: "/?tab=chat", tag: `req-${b.postId}` }),
+        sendPush(String(post[0].user_id), { title: "카풀 신청이 왔어요", body: pushText.cut(`${who[0]?.name || "회원"}님 · ${route}`, 120), url: "/?tab=chat&view=received", tag: `req-${b.postId}` }),
       ]);
       // 글쓴이가 가입 전·알림 기기 없음·오래 미접속이면 관리자에게 양쪽 연락처와 함께 알림(응답 뒤에)
       const postId = String(b.postId), msg = text(b.message, 300);

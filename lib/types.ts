@@ -93,6 +93,10 @@ export type Thread = {
   myStars?: number;
   /** 정기카풀 계약서가 체결됐는지(대화방 진행 단계 표시용) */
   signed?: boolean;
+  /** 신청 시각·출발 지난 1회 글·마감한 글(신청 관리 칸) */
+  requestedAt?: number;
+  ended?: boolean;
+  postClosed?: boolean;
   /** 수락된 상대의 차량(등록했을 때만) */
   otherCarNo?: string;
   otherCarPhoto?: string;

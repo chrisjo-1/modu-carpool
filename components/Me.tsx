@@ -136,6 +136,8 @@ export default function Me({
   onProfile,
   feedbackFirst = false,
   onCounsel,
+  onRequests,
+  reqCounts,
 }: {
   user: User | null;
   enabled: boolean;
@@ -157,6 +159,9 @@ export default function Me({
   feedbackFirst?: boolean | "credit";
   /** 마음 상담 창 열기 */
   onCounsel?: () => void;
+  /** 채팅 탭의 받은 신청·보낸 신청 칸으로 이동(신청 관리) */
+  onRequests?: (v: "received" | "sent") => void;
+  reqCounts?: { received: number; sent: number };
 }) {
   const t = useT();
   const lang = useLang();
@@ -490,6 +495,18 @@ export default function Me({
 
           <GroupTitle>{t("내 카풀")}</GroupTitle>
           <div className="space-y-2">
+            {onRequests && (
+              <div data-block-id="C472" data-block-name="신청 관리" className="grid grid-cols-2 gap-2">
+                <button type="button" data-block-id="B531" data-block-name="받은 신청 관리" onClick={() => onRequests("received")} className="flex min-h-[56px] items-center justify-between gap-2 rounded-2xl border border-line bg-white px-4 py-3 text-left shadow-card">
+                  <span className="text-[15px] font-semibold">{t("받은 신청")}</span>
+                  <span className={`num text-[14px] ${reqCounts?.received ? "font-bold text-accent" : "text-sub"}`}>{reqCounts?.received ? `${t("대기")} ${reqCounts.received}` : "›"}</span>
+                </button>
+                <button type="button" data-block-id="B532" data-block-name="보낸 신청 관리" onClick={() => onRequests("sent")} className="flex min-h-[56px] items-center justify-between gap-2 rounded-2xl border border-line bg-white px-4 py-3 text-left shadow-card">
+                  <span className="text-[15px] font-semibold">{t("보낸 신청")}</span>
+                  <span className={`num text-[14px] ${reqCounts?.sent ? "font-semibold text-ink" : "text-sub"}`}>{reqCounts?.sent ? `${t("대기")} ${reqCounts.sent}` : "›"}</span>
+                </button>
+              </div>
+            )}
             <Fold id="mine" blockId="B292" title={t("내가 올린 카풀")} summary={`${shownMine.length.toLocaleString("ko-KR")}${t("건")}`}>
               {shownMine.length === 0 ? (
                 <Card className="px-6 py-8 text-center text-sub">{t("아직 올린 글이 없어요.")}</Card>

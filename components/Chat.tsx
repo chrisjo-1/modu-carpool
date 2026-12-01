@@ -8,7 +8,7 @@ import { Route } from "./Home";
 import type { usePush } from "./Push";
 import ChatBanner from "./ChatBanner";
 import { DriverPhoneBlock, SafetyBlock } from "./Safety";
-import { RoleTag, Avatar, TierBadge, Card, Icon, Sheet, Steps, Tag, api, btnPrimary, field, money, scheduleText, useLang, useT } from "./ui";
+import { RoleTag, Avatar, TierBadge, Card, Icon, Segment, Sheet, Steps, Tag, api, btnGhost, btnPrimary, btnRole, field, money, scheduleText, shake, useLang, useT } from "./ui";
 // 쪽지함(2026-11-29): 채팅 탭을 열 때만 불러온다
 const NoteBox = dynamic(() => import("./Notes").then((m) => m.NoteBox), { ssr: false });
 
@@ -100,10 +100,17 @@ function shortTime(ms: number, lang: string) {
   return d.toLocaleString(lang === "ko" ? "ko-KR" : lang, today ? { hour: "2-digit", minute: "2-digit", hour12: false } : { month: "numeric", day: "numeric" });
 }
 
-export default function Chat({ user, enabled, threads, goLogin, openChat, openPost, push, toast, onChanged, openRoom }: { user: User | null; enabled: boolean; threads: Thread[]; goLogin: () => void; openChat: (th: Thread) => void; openPost: (postId: string) => void; push: ReturnType<typeof usePush>; toast: (m: string) => void; onChanged?: () => void; openRoom?: (requestId: string) => void }) {
+export type ChatView = "chat" | "received" | "sent";
+
+/** 한국 날짜(YYYY-MM-DD) */
+const kstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+const DAILY_REQUEST_LIMIT = 5;
+
+export default function Chat({ user, enabled, threads, goLogin, openChat, openPost, push, toast, onChanged, openRoom, view = "chat", onView }: { user: User | null; enabled: boolean; threads: Thread[]; goLogin: () => void; openChat: (th: Thread) => void; openPost: (postId: string) => void; push: ReturnType<typeof usePush>; toast: (m: string) => void; onChanged?: () => void; openRoom?: (requestId: string) => void; view?: ChatView; onView?: (v: ChatView) => void }) {
   const t = useT();
   const lang = useLang();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [recvFilter, setRecvFilter] = useState<"pending" | "accepted" | "declined">("pending");
   // 수락 전 신청만 목록에서 바로 취소한다(서버도 대기 중인 신청만 지운다).
   const cancel = async (th: Thread) => {
     if (!window.confirm(t("신청을 취소할까요? 수락 전이라 언제든 다시 신청할 수 있어요."))) return;
@@ -114,9 +121,48 @@ export default function Chat({ user, enabled, threads, goLogin, openChat, openPo
     toast(t("신청을 취소했어요."));
     onChanged?.();
   };
-  // 받은 신청(내 글에 온 신청)은 '수락 필요'로 보여 주고, 누르면 글 상세에서 수락·거절할 수 있다.
-  const statusFor = (th: Thread) => (th.iAmOwner && th.status === "pending" ? t("수락 필요") : statusText[th.status]);
+  /** 받은 신청 수락·거절(신청 관리, 2026-12-01 사용자 지시). 수락하면 바로 대화방을 연다. */
+  const answer = async (th: Thread, status: "accepted" | "declined", el: HTMLElement) => {
+    if (status === "declined" && !window.confirm(t("이 신청을 거절할까요?"))) return;
+    setBusyId(th.id + status);
+    const r = await api("/api/requests", "PATCH", { id: th.id, status });
+    setBusyId(null);
+    if (!r.ok) {
+      shake(el);
+      return toast(t(r.error));
+    }
+    if (status === "accepted") {
+      toast(t("수락했어요. 이제 대화할 수 있습니다."));
+      openRoom ? openRoom(th.id) : onChanged?.();
+    } else {
+      toast(t("신청을 거절했어요."));
+      onChanged?.();
+    }
+  };
   const statusText = { pending: t("수락 대기 중"), accepted: t("수락됨"), declined: t("거절됨") };
+
+  const chats = threads.filter((th) => th.status === "accepted");
+  const received = threads.filter((th) => th.iAmOwner).sort((a, b) => (b.requestedAt ?? 0) - (a.requestedAt ?? 0));
+  const sent = threads.filter((th) => !th.iAmOwner).sort((a, b) => (b.requestedAt ?? 0) - (a.requestedAt ?? 0));
+  const recvPending = received.filter((th) => th.status === "pending").length;
+  const sentPending = sent.filter((th) => th.status === "pending").length;
+  const unreadAll = chats.reduce((n, th) => n + (th.unread ?? 0), 0);
+  const today = kstDay(Date.now());
+  const sentToday = sent.filter((th) => th.requestedAt && kstDay(th.requestedAt) === today).length;
+  const setView = (v: ChatView) => onView?.(v);
+  const when = (ms?: number) => (ms ? `${shortTime(ms, lang)} ${t("신청")}` : "");
+  /** 보낸 신청 상태: 끝난 글·마감한 글은 대기 중이어도 그렇게 보여 준다 */
+  const sentState = (th: Thread): [string, "plain" | "accent" | "mint" | "warn"] =>
+    th.status === "accepted" ? [t("수락됨"), "mint"] : th.status === "declined" ? [t("거절됨"), "plain"] : th.ended ? [t("종료"), "plain"] : th.postClosed ? [t("마감"), "plain"] : [t("수락 대기 중"), "accent"];
+  // 받은 신청은 내 글별로 묶는다(순서는 가장 최근 신청이 온 글 먼저)
+  const recvShown = received.filter((th) => th.status === recvFilter);
+  const groups: { postId: string; head: Thread; items: Thread[] }[] = [];
+  for (const th of recvShown) {
+    const g = groups.find((x) => x.postId === th.postId);
+    if (g) g.items.push(th);
+    else groups.push({ postId: th.postId, head: th, items: [th] });
+  }
+  const tabLabel = (text: string, n: number) => (n > 0 ? `${text} ${n}` : text);
 
   return (
     <section data-block-id="S003" data-block-name="채팅" className="space-y-4">
@@ -130,48 +176,164 @@ export default function Chat({ user, enabled, threads, goLogin, openChat, openPo
           <button data-block-id="B035" data-block-name="푸시 켜기" className="shrink-0 rounded-xl bg-accent px-4 py-2 text-[14px] font-semibold text-white" onClick={async () => { const err = await push.turnOn(); toast(t(err || "푸시 알림을 켰어요.")); }}>{t("켜기")}</button>
         </Card>
       )}
-      {user && <NoteBox toast={toast} onReplied={(id) => openRoom?.(id)} />}
       {!user ? (
         <Card className="space-y-4 p-6 text-center">
           <p className="text-sub">{enabled ? t("로그인하면 신청 내역과 대화를 볼 수 있어요.") : t("회원 기능은 준비 중입니다. 곧 열립니다.")}</p>
           {enabled && <button className={btnPrimary} onClick={goLogin}>{t("로그인 / 회원가입")}</button>}
         </Card>
-      ) : threads.length === 0 ? (
-        <Card className="px-6 py-12 text-center text-sub">{t("아직 신청 내역이 없어요.")}</Card>
       ) : (
-        <Card className="divide-y divide-line">
-          {threads.map((th) => (
-            <div key={th.id} className="flex items-center gap-2 px-5 py-4">
-              <button data-block-id="C030" data-block-name="대화 항목" disabled={th.status === "declined"} onClick={() => (th.status === "accepted" ? openChat(th) : openPost(th.postId))} className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left disabled:opacity-70">
-              <Avatar src={th.otherPhoto} name={th.other} role={th.otherRole} size={40} />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-semibold">{th.other} <TierBadge tier={th.otherTier} /> <span className="font-normal text-sub">· {th.origin} → {th.dest}</span></span>
-                  {th.last && <span className="num shrink-0 text-[12px] text-sub">{shortTime(th.last.at, lang)}</span>}
-                </p>
-                {th.last ? (
-                  <p data-block-id="C032" data-block-name="마지막 메시지" className={`truncate text-[14px] ${th.unread ? "font-semibold text-ink" : "text-sub"}`}>
-                    {th.last.mine && <span className="text-sub">{t("나")}: </span>}
-                    {th.last.image ? `[${t("사진")}]` : th.last.text}
-                  </p>
-                ) : (
-                  <p className="num truncate text-[13px] text-sub">{scheduleText(th, lang)} · {th.iAmOwner ? t("받은 신청") : t("보낸 신청")}</p>
-                )}
-              </div>
-              {th.unread ? (
-                <span data-block-id="C033" data-block-name="안 읽은 메시지 수" aria-label={`${t("안 읽은 메시지")} ${th.unread}`} className="num grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-warn px-1.5 text-[12px] font-bold text-white">{th.unread > 99 ? "99+" : th.unread}</span>
+        <>
+          {/* 신청 관리(2026-12-01 사용자 지시 '나의 신청 목록과 내가 받은 신청을 관리하는 곳', 채팅 탭 안에) */}
+          <div data-block-id="C469" data-block-name="채팅·신청 칸">
+            <Segment<ChatView>
+              label={t("채팅과 신청 관리")}
+              value={view}
+              onChange={setView}
+              options={[
+                ["chat", tabLabel(t("대화"), unreadAll)],
+                ["received", tabLabel(t("받은 신청"), recvPending)],
+                ["sent", tabLabel(t("보낸 신청"), sentPending)],
+              ]}
+              accents={{ chat: "accent", received: "accent", sent: "accent" }}
+            />
+          </div>
+
+          {view === "chat" && (
+            <>
+              <NoteBox toast={toast} onReplied={(id) => openRoom?.(id)} />
+              {chats.length === 0 ? (
+                <Card className="space-y-2 px-6 py-10 text-center text-sub">
+                  <p>{t("수락된 대화가 아직 없어요.")}</p>
+                  {(recvPending > 0 || sentPending > 0) && (
+                    <p className="text-[14px]">
+                      {recvPending > 0 && <button type="button" className="min-h-0 font-semibold text-accent underline" onClick={() => setView("received")}>{t("받은 신청")} {recvPending}{t("건 확인하기")}</button>}
+                      {recvPending > 0 && sentPending > 0 && " · "}
+                      {sentPending > 0 && <button type="button" className="min-h-0 font-semibold text-accent underline" onClick={() => setView("sent")}>{t("보낸 신청")} {sentPending}{t("건 보기")}</button>}
+                    </p>
+                  )}
+                </Card>
               ) : (
-                <Tag tone={th.status === "accepted" || (th.iAmOwner && th.status === "pending") ? "accent" : "plain"}>{statusFor(th)}</Tag>
+                <Card className="divide-y divide-line">
+                  {chats.map((th) => (
+                    <button key={th.id} data-block-id="C030" data-block-name="대화 항목" onClick={() => openChat(th)} className="flex w-full min-w-0 items-center justify-between gap-3 px-5 py-4 text-left">
+                      <Avatar src={th.otherPhoto} name={th.other} role={th.otherRole} size={40} />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-baseline justify-between gap-2">
+                          <span className="truncate font-semibold">{th.other} <TierBadge tier={th.otherTier} /> <span className="font-normal text-sub">· {th.origin} → {th.dest}</span></span>
+                          {th.last && <span className="num shrink-0 text-[12px] text-sub">{shortTime(th.last.at, lang)}</span>}
+                        </p>
+                        {th.last ? (
+                          <p data-block-id="C032" data-block-name="마지막 메시지" className={`truncate text-[14px] ${th.unread ? "font-semibold text-ink" : "text-sub"}`}>
+                            {th.last.mine && <span className="text-sub">{t("나")}: </span>}
+                            {th.last.image ? `[${t("사진")}]` : th.last.text}
+                          </p>
+                        ) : (
+                          <p className="num truncate text-[13px] text-sub">{scheduleText(th, lang)} · {t("아직 대화가 없어요")}</p>
+                        )}
+                      </div>
+                      {th.unread ? (
+                        <span data-block-id="C033" data-block-name="안 읽은 메시지 수" aria-label={`${t("안 읽은 메시지")} ${th.unread}`} className="num grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-warn px-1.5 text-[12px] font-bold text-white">{th.unread > 99 ? "99+" : th.unread}</span>
+                      ) : null}
+                    </button>
+                  ))}
+                </Card>
               )}
-              </button>
-              {th.status === "pending" && !th.iAmOwner && (
-                <button type="button" data-block-id="B305" data-block-name="신청 취소(목록)" disabled={busyId === th.id} onClick={() => cancel(th)} className="shrink-0 rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-semibold text-ink disabled:opacity-50">
-                  {busyId === th.id ? t("처리 중…") : t("신청 취소")}
-                </button>
+            </>
+          )}
+
+          {view === "received" && (
+            <div data-block-id="C470" data-block-name="받은 신청" className="space-y-3">
+              <Segment<"pending" | "accepted" | "declined">
+                label={t("받은 신청 상태")}
+                compact
+                value={recvFilter}
+                onChange={setRecvFilter}
+                options={[
+                  ["pending", `${t("수락 대기")} ${recvPending}`],
+                  ["accepted", `${t("수락함")} ${received.filter((x) => x.status === "accepted").length}`],
+                  ["declined", `${t("거절함")} ${received.filter((x) => x.status === "declined").length}`],
+                ]}
+              />
+              {groups.length === 0 ? (
+                <Card className="px-6 py-10 text-center text-sub">{recvFilter === "pending" ? t("답을 기다리는 신청이 없어요.") : t("해당하는 신청이 없어요.")}</Card>
+              ) : (
+                groups.map((g) => {
+                  const myRole = g.head.otherRole === "driver" ? "rider" : "driver";
+                  return (
+                    <Card key={g.postId} className="space-y-3 px-5 py-4">
+                      <button type="button" onClick={() => openPost(g.postId)} className="block w-full min-w-0 text-left">
+                        <p className="truncate text-[13px] text-sub">{t("내 글")} · {scheduleText(g.head, lang)}</p>
+                        <p className="truncate text-[15px] font-semibold">{g.head.origin} → {g.head.dest} <span className="text-[13px] font-normal text-accent">{t("글 보기")}</span></p>
+                      </button>
+                      {g.items.map((th) => (
+                        <div key={th.id} className="space-y-2 rounded-xl border border-line bg-white p-3">
+                          <div className="flex items-center gap-3">
+                            <Avatar src={th.otherPhoto} name={th.other} role={th.otherRole} size={40} />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-semibold">{th.other} <TierBadge tier={th.otherTier} /></p>
+                              <p className="num text-[12px] text-sub">{when(th.requestedAt)}</p>
+                            </div>
+                          </div>
+                          {th.message && <p className="whitespace-pre-wrap rounded-lg bg-bg px-3 py-2 text-[14px]">{th.message}</p>}
+                          {th.status === "pending" && (
+                            <div className="grid grid-cols-2 gap-2">
+                              <button type="button" aria-busy={busyId === th.id + "declined"} disabled={!!busyId} className={`${btnGhost} py-2.5 text-[15px]`} onClick={(e) => answer(th, "declined", e.currentTarget)}>{t("거절")}</button>
+                              <button type="button" data-block-id="B530" data-block-name="받은 신청 수락(목록)" aria-busy={busyId === th.id + "accepted"} disabled={!!busyId} className={`${btnRole(myRole)} py-2.5 text-[15px]`} onClick={(e) => answer(th, "accepted", e.currentTarget)}>{t("수락")}</button>
+                            </div>
+                          )}
+                          {th.status === "accepted" && <button type="button" className={`${btnGhost} py-2.5 text-[15px]`} onClick={() => openChat(th)}>{t("대화하기")}</button>}
+                        </div>
+                      ))}
+                    </Card>
+                  );
+                })
               )}
             </div>
-          ))}
-        </Card>
+          )}
+
+          {view === "sent" && (
+            <div data-block-id="C471" data-block-name="보낸 신청" className="space-y-3">
+              <p className="text-[13px] text-sub">
+                {t("오늘 신청")} <b className={sentToday >= DAILY_REQUEST_LIMIT ? "text-warn" : "text-ink"}>{sentToday}/{DAILY_REQUEST_LIMIT}</b>{t("건 · 하루 5건까지 신청할 수 있어요.")}
+              </p>
+              {sent.length === 0 ? (
+                <Card className="px-6 py-10 text-center text-sub">{t("아직 보낸 신청이 없어요.")}</Card>
+              ) : (
+                <Card className="divide-y divide-line">
+                  {sent.map((th) => {
+                    const [label, tone] = sentState(th);
+                    return (
+                      <div key={th.id} className="space-y-2 px-5 py-4">
+                        <button type="button" onClick={() => (th.status === "accepted" ? openChat(th) : openPost(th.postId))} className="flex w-full min-w-0 items-center gap-3 text-left">
+                          <Avatar src={th.otherPhoto} name={th.other} role={th.otherRole} size={40} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold">{th.origin} → {th.dest}</p>
+                            <p className="num truncate text-[13px] text-sub">{th.other} · {scheduleText(th, lang)}</p>
+                            <p className="num text-[12px] text-sub">{when(th.requestedAt)}</p>
+                          </div>
+                          <Tag tone={tone}>{label}</Tag>
+                        </button>
+                        {th.message && <p className="truncate rounded-lg bg-bg px-3 py-1.5 text-[13px] text-sub">{t("내 메시지")}: {th.message}</p>}
+                        <div className="flex justify-end gap-2">
+                          {th.status === "pending" && !th.ended && (
+                            <button type="button" data-block-id="B305" data-block-name="신청 취소(목록)" disabled={busyId === th.id} onClick={() => cancel(th)} className="rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-semibold text-ink disabled:opacity-50">
+                              {busyId === th.id ? t("처리 중…") : t("신청 취소")}
+                            </button>
+                          )}
+                          {th.status === "accepted" ? (
+                            <button type="button" className={`rounded-xl px-3 py-2 text-[14px] font-semibold text-white ${th.otherRole === "driver" ? "bg-mint" : "bg-accent"}`} onClick={() => openChat(th)}>{t("대화하기")}</button>
+                          ) : (
+                            <button type="button" className="rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-semibold text-ink" onClick={() => openPost(th.postId)}>{t("글 보기")}</button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </Card>
+              )}
+            </div>
+          )}
+        </>
       )}
       <ChatBanner />
     </section>
