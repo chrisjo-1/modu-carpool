@@ -1,4 +1,5 @@
 import { logOps } from "@/lib/opsLog";
+import { blockedPhones, isContactBlocked } from "@/lib/contactBlock";
 import { ensureAccount, makeLink } from "@/lib/kakao";
 import { deliver } from "@/lib/mail";
 import { body, clientIp, db, ensureSchema, fail, hasDb, isAdmin, json } from "@/lib/server";
@@ -51,8 +52,9 @@ export async function GET(req: Request) {
           (select max(k.created_at) from kakao_links k where k.user_id = u.id and k.template_key = 'req-invite') as invited,
           (select max(m.created_at) from mail_log m where m.kind = 'req-wait' and m.user_id = u.id and m.status = 'sent') as mailed
         from users u where u.id = any(${pendingOwners}::uuid[])`;
+      const bl = await blockedPhones();
       for (const e of ex) extra.set(String(e.id), {
-        phone: phoneOf(e.lphone), warpId: String(e.wid ?? ""), push: Number(e.push) || 0,
+        phone: bl.has(String(e.lphone ?? "").replace(/\D/g, "")) ? "연락 금지" : phoneOf(e.lphone), warpId: String(e.wid ?? ""), push: Number(e.push) || 0,
         invited: e.invited ? new Date(e.invited).toISOString() : null, mailed: e.mailed ? new Date(e.mailed).toISOString() : null,
       });
       await sql`insert into phone_view_log (kind, ref, ip) values ('request', ${`대기 신청 ${pendingOwners.length}명`}, ${clientIp(req)})`.catch(() => {});
@@ -66,7 +68,7 @@ export async function GET(req: Request) {
           days: r.days, time_go: r.time_go, depart_at: new Date(r.depart_at as string).getTime(), created_at: new Date(r.created_at as string).getTime(),
           req_name: r.req_name, req_email: r.req_email, req_test: r.req_test, owner_name: r.owner_name, owner_email: r.owner_email,
           owner: x ? {
-            id: String(r.owner_id), code: String(r.owner_code ?? ""), phone: x.phone || phoneOf(r.owner_contact), warpId: x.warpId, push: x.push,
+            id: String(r.owner_id), code: String(r.owner_code ?? ""), phone: x.phone === "연락 금지" ? "" : x.phone || phoneOf(r.owner_contact), noContact: x.phone === "연락 금지", warpId: x.warpId, push: x.push,
             state: r.owner_blocked ? "정지" : r.owner_withdrawn ? "탈퇴" : r.owner_pw ? "가입 미완료" : "가입 완료",
             lastSeen: r.owner_seen ? new Date(r.owner_seen as string).toISOString() : null, invited: x.invited, mailed: x.mailed,
             warpPost: r.source === "warp",
@@ -120,6 +122,7 @@ export async function POST(req: Request) {
       const [t] = await targetsFor([id]);
       if (!t) return json({ error: "대기 중인 신청이 아니에요." }, 400);
       if (t.blocked) return json({ error: "탈퇴·정지한 회원이에요." }, 400);
+      if (await isContactBlocked(t.ownerId, t.warpId)) return json({ error: "연락 금지로 지정된 회원이에요. 문자를 보내지 않아요." }, 403);
       if (t.warpId) await ensureAccount(t.warpId).catch(() => null);
       const link = await makeLink(t.ownerId, t.warpId, "req-invite", `p:${t.postId}`);
       return json({ ok: true, text: smsText(t, link) });

@@ -37,7 +37,7 @@ export async function smsTargets(): Promise<SmsTarget[]> {
     ), sup as (select distinct email from mail_suppressions where reason = 'bounce'),
     m as (
       select l.warp_id, l.src_no like '신워프%' as nw, coalesce(l.email_norm, '') as em,
-             coalesce(l.phone_norm, '') ~ '^01[0-9]{8,9}$' as has_phone, u.id as uid,
+             coalesce(l.phone_norm, '') ~ '^01[0-9]{8,9}$' and not exists (select 1 from settings st where st.key = 'contact_block_phones' and st.value like '%' || l.phone_norm || '%') as has_phone, u.id as uid,
              split_part(coalesce(l.email_norm, ''), '@', 2) = any(${APPLE_MAIL_DOMAINS}::text[]) as apple,
              (coalesce(l.email_norm, '') !~ '^[^@[:space:]]+@[^@[:space:]]+[.][a-z]{2,}$' or sup.email is not null or coalesce(g.bounced, false)) as bad,
              (split_part(coalesce(l.email_norm, ''), '@', 2) = any(${SKIP_DOMAINS}::text[])

@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "crypto";
+import { blockedPhones, isPhoneBlocked } from "./contactBlock";
 import { reviveRejoined } from "./legacy";
 import { db } from "./server";
 import { SITE_URL } from "./site";
@@ -133,6 +134,7 @@ export async function testSend(templateKey: string, to: string) {
   const vars = { 이름: "홍길동", 링크: `${SITE_URL}/s/TEST0000` };
   const text = render(t.body, vars);
   const phone = to.replace(/\D/g, "");
+  if (await isPhoneBlocked(phone)) return { ok: false, error: "연락 금지로 지정된 번호예요.", preview: text };
   if (!/^01\d{8,9}$/.test(phone)) return { ok: false, error: "휴대폰 번호를 확인해 주세요.", preview: text };
   if (!kakaoConfig().ready) return { ok: false, error: "솔라피 환경변수가 없어 미리보기만 보여 드려요.", preview: text };
   if (!t.templateId) return { ok: false, error: "카카오 승인 템플릿 ID를 먼저 넣어 주세요.", preview: text };
@@ -200,9 +202,11 @@ export async function runKakaoJob() {
   }
   const phones = await sql`select warp_id, phone_norm from legacy_members where warp_id = any(${pick.map((x) => x.code)}::text[])`;
   const phoneOf = new Map(phones.map((p) => [String(p.warp_id), String(p.phone_norm ?? "")]));
+  const blocked = await blockedPhones();
   const out: (Out & { code: string; userId: string; group: string })[] = [];
   for (const p of pick) {
     const phone = phoneOf.get(p.code) ?? "";
+    if (blocked.has(phone.replace(/\D/g, ""))) continue; // 연락 금지 번호(lib/contactBlock.ts)
     const acc = /^01\d{8,9}$/.test(phone) ? await ensureAccount(p.code) : null;
     if (!acc) {
       await sql`insert into kakao_log (warp_id, template_key, grp, status, error) values (${p.code}, ${t.key}, ${p.group}, 'skip', ${phone ? "계정을 만들 수 없음(메일 없음·탈퇴 등)" : "번호 없음"})

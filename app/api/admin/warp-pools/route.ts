@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { isPhoneBlocked } from "@/lib/contactBlock";
 import { body, clientIp, db, ensureSchema, fail, isAdmin, json, text } from "@/lib/server";
 import { allPoints, candidatesFor, pairGroups, pairList, regionCounts, regionOf, sameAddr, workplaces, type PairSort, type RegionFilter, fillWarpGeo, parseWarpPools, publishWarpPools, publishQueuedWarp, saveWarpPools, shortPlace, unpublishWarpPools } from "@/lib/warpPool";
 
@@ -169,6 +170,7 @@ export async function POST(req: Request) {
         const u = await sql`select contact, contact_type from users where id = ${userId} and withdrawn_at is null`;
         if (u[0] && /^0\d{8,10}$|^01\d-?\d{3,4}-?\d{4}$/.test(String(u[0].contact).replace(/\s/g, ""))) phone = String(u[0].contact);
       }
+      if (phone && (await isPhoneBlocked(phone))) return json({ error: "연락 금지로 지정된 회원이에요." }, 403);
       await sql`insert into phone_view_log (kind, ref, ip) values (${warpId ? "warp" : "user"}, ${warpId || userId}, ${clientIp(req)})`;
       return json({ ok: true, phone: phone || "" });
     }

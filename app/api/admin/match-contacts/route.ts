@@ -1,4 +1,5 @@
 import { ensureAccount, makeLink } from "@/lib/kakao";
+import { blockedPhones, isContactBlocked } from "@/lib/contactBlock";
 import { matchesFor } from "@/lib/matchServer";
 import { body, clientIp, currentUserId, db, ensureSchema, fail, isAdminMember, json, photoUrl } from "@/lib/server";
 
@@ -30,10 +31,13 @@ async function contactsForUsers(ids: string[]): Promise<Map<string, Contact>> {
       (select count(*)::int from push_subs s where s.user_id = u.id and s.paused_at is null) as push,
       (select max(k.created_at) from kakao_links k where k.user_id = u.id and k.template_key = 'match-invite') as invited
     from users u where u.id = any(${ids}::uuid[])`;
+  const bl = await blockedPhones();
   for (const r of rows) {
-    const state = r.blocked ? "정지" : r.withdrawn_at ? "탈퇴" : r.pw_reset_required ? "가입 미완료" : "가입 완료";
+    const ph = phoneOf(r.lphone) || phoneOf(r.contact);
+    const no = bl.has(ph) || bl.has(String(r.lphone ?? "").replace(/\D/g, ""));
+    const state = no ? "연락 금지" : r.blocked ? "정지" : r.withdrawn_at ? "탈퇴" : r.pw_reset_required ? "가입 미완료" : "가입 완료";
     out.set(String(r.id), {
-      phone: phoneOf(r.lphone) || phoneOf(r.contact), state,
+      phone: no ? "" : ph, state,
       lastSeen: r.last_seen ? new Date(r.last_seen).toISOString() : null, push: Number(r.push) || 0,
       invitedAt: r.invited ? new Date(r.invited).toISOString() : null, warpId: String(r.wid ?? ""),
     });
@@ -48,10 +52,12 @@ async function contactsForWarp(warpIds: string[]): Promise<Map<string, Contact>>
       (select max(k.created_at) from kakao_links k where k.warp_id = l.warp_id and k.template_key = 'match-invite') as invited
     from legacy_members l left join users u on u.id = l.matched_user
     where upper(l.warp_id) = any(${warpIds}::text[])`;
+  const bl = await blockedPhones();
   for (const r of rows) {
-    const state = r.withdrawn ? "워프 탈퇴" : !r.matched_user ? "계정 없음" : r.pw_reset_required ? "가입 미완료" : "가입 완료";
+    const no = bl.has(String(r.phone ?? "").replace(/\D/g, ""));
+    const state = no ? "연락 금지" : r.withdrawn ? "워프 탈퇴" : !r.matched_user ? "계정 없음" : r.pw_reset_required ? "가입 미완료" : "가입 완료";
     out.set(String(r.wid), {
-      phone: r.withdrawn ? "" : phoneOf(r.phone), state,
+      phone: r.withdrawn || no ? "" : phoneOf(r.phone), state,
       lastSeen: r.last_seen ? new Date(r.last_seen).toISOString() : null, push: 0,
       invitedAt: r.invited ? new Date(r.invited).toISOString() : null, warpId: String(r.wid),
     });
@@ -113,11 +119,13 @@ export async function POST(req: Request) {
     let userId = /^[0-9a-f-]{36}$/i.test(String(b.userId ?? "")) ? String(b.userId) : "";
     const warpId = String(b.warpId ?? "").toUpperCase().slice(0, 16);
     if (!userId && warpId) {
+      if (await isContactBlocked(null, warpId)) return json({ error: "연락 금지로 지정된 회원이에요. 문자를 보내지 않아요." }, 403);
       const acc = await ensureAccount(warpId);
       if (!acc) return json({ error: "워프 탈퇴 회원이거나 명단에 없어서 링크를 만들 수 없어요." }, 400);
       userId = acc.userId;
     }
     if (!userId) return json({ error: "보낼 회원을 찾을 수 없어요." }, 400);
+    if (await isContactBlocked(userId, warpId)) return json({ error: "연락 금지로 지정된 회원이에요. 문자를 보내지 않아요." }, 403);
     const link = await makeLink(userId, warpId, "match-invite", `p:${postId}`);
     const route = `${p[0].origin} → ${p[0].dest}`;
     const chance = Math.max(0, Math.min(100, Math.round(Number(b.chance) || 0)));

@@ -1,4 +1,5 @@
 import { deliver } from "./mail";
+import { blockedPhones } from "./contactBlock";
 import { db } from "./server";
 import { SITE_URL } from "./site";
 
@@ -24,9 +25,10 @@ async function person(id: string): Promise<Person | null> {
       order by (l.matched_user = u.id) desc, (l.src_no like '신워프%') desc limit 1) l on true
     where u.id = ${id}`)[0];
   if (!r) return null;
+  const bl = await blockedPhones();
   return {
     id: String(r.id), name: String(r.name ?? ""), email: String(r.email ?? ""), code: String(r.member_code ?? ""),
-    contact: String(r.contact ?? ""), ctype: String(r.contact_type ?? ""), phone: String(r.phone ?? ""), warpId: String(r.warp_id ?? ""),
+    contact: String(r.contact ?? ""), ctype: String(r.contact_type ?? ""), phone: bl.has(String(r.phone ?? "").replace(/\D/g, "")) ? "연락 금지" : String(r.phone ?? ""), warpId: String(r.warp_id ?? ""),
     joined: !r.pw_reset_required, devices: Number(r.devices ?? 0), lastSeen: r.last_seen,
   };
 }
