@@ -14,7 +14,7 @@ import { suppress } from "./unsub";
  * 또 반송 정리: Resend 발송 목록에서 반송된 메일을 찾아 발송 제외 목록·mail_log.bounced_at에 넣는다(이어서 조금씩, 끝나면 멈춤).
  */
 
-const BOUNCE_LIMIT = 0.03; // 2026-11-11 사용자 지시 2% → 3%(잘 받던 주소 재발송도 반송 1.9~2.0%라 자꾸 멈춤)
+const BOUNCE_LIMIT = 0.04; // 2026-11-11 사용자 지시 2% → 3%, 2026-12-01 구워프 naver 재개(반송 3.8%)로 4%(Resend 경고선)
 const CYCLE_START = Date.parse("2026-10-23T04:32:00Z");
 const kstHour = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
 const readKey = () => process.env.RESEND_READ_KEY || "";
@@ -121,7 +121,7 @@ export async function maybeRunAutoMail() {
   if (await getSetting("mail_auto_paused")) return;
   const br = await recentBounceRate();
   if (br.rate !== null && br.rate > BOUNCE_LIMIT) {
-    await pause(`최근 3일 대량 메일 반송률이 ${(br.rate * 100).toFixed(1)}%(보낸 ${br.sent}통 중 반송 ${br.bounced}통)로 기준 3%를 넘었어요. Resend가 발송을 멈출 수 있어 자동 발송을 멈췄어요.`);
+    await pause(`최근 3일 대량 메일 반송률이 ${(br.rate * 100).toFixed(1)}%(보낸 ${br.sent}통 중 반송 ${br.bounced}통)로 기준 ${Math.round(BOUNCE_LIMIT * 100)}%를 넘었어요. Resend가 발송을 멈출 수 있어 자동 발송을 멈췄어요.`);
     return;
   }
 
