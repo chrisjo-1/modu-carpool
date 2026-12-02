@@ -1,3 +1,5 @@
+import { after as afterResponse } from "next/server";
+import { notifyAdminChat } from "@/lib/adminActivity";
 import { getRules, spend } from "@/lib/credits";
 import { notify, nudgeMail } from "@/lib/mail";
 import { pushText, sendPush } from "@/lib/push";
@@ -87,7 +89,8 @@ export async function POST(req: Request) {
     await sql`insert into chat_reads (request_id, user_id, last_id) values (${b.requestId}, ${me}, ${sent[0].id})
               on conflict (request_id, user_id) do update set last_id = greatest(chat_reads.last_id, excluded.last_id)`;
     const r = await sql`select r.user_id as req_id, p.user_id as owner_id, p.origin, p.dest, (select name from users where id = ${me}) as name,
-                          (select count(*)::int from messages where request_id = ${b.requestId} and user_id = ${me}) as mine
+                          (select count(*)::int from messages where request_id = ${b.requestId} and user_id = ${me}) as mine,
+                          (select count(*)::int from messages where request_id = ${b.requestId}) as total
                         from requests r join posts p on p.id = r.post_id where r.id = ${b.requestId}`;
     if (r.length) {
       const other = String(r[0].owner_id === me ? r[0].req_id : r[0].owner_id);
@@ -99,6 +102,11 @@ export async function POST(req: Request) {
         r[0].mine === 1 ? notify(other, "hello", String(r[0].name ?? ""), route, msg || "(사진)") : null,
         seen.length ? null : sendPush(other, { title: `${r[0].name || "회원"} · ${route}`.slice(0, 60), body: pushText.cut(msg || "사진을 보냈어요", 120), url: `/?room=${b.requestId}`, tag: `chat-${b.requestId}` }),
       ]);
+    }
+    // 대화방 첫 메시지 → 관리자 알림(대화방마다 한 번, 2026-12-02 사용자 지시)
+    if (r.length && Number(r[0].total) === 1) {
+      const rid = String(b.requestId);
+      afterResponse(() => notifyAdminChat(rid).catch((e) => console.error("[admin-chat]", e)));
     }
     return json({ ok: true, id: Number(sent[0].id) });
   } catch (e) {

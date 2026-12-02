@@ -53,21 +53,21 @@ const table = (title: string, p: Person) =>
   `<h3 style="margin:16px 0 6px;font-size:15px">${title}</h3><table cellpadding="4" style="border-collapse:collapse;font-size:13px">${rows(p).map(([k, v]) => `<tr><td style="color:#64748b">${k}</td><td><b>${esc(v)}</b></td></tr>`).join("")}</table>`;
 const lines = (title: string, p: Person) => `[${title}]\n` + rows(p).map(([k, v]) => `${k}: ${v}`).join("\n");
 
-export async function notifyUnreachableRequest(postId: string, requesterId: string, message: string) {
+export async function notifyUnreachableRequest(postId: string, requesterId: string, message: string): Promise<boolean> {
   const to = adminEmails();
-  if (!to.length) return;
+  if (!to.length) return false;
   const sql = db();
   const post = (await sql`select id, user_id, role, origin, dest, origin_area, dest_area, depart_at, regular, time_go, time_back, price, cost, source from posts where id = ${postId}`)[0];
-  if (!post) return;
+  if (!post) return false;
   const owner = await person(String(post.user_id));
-  if (!owner) return;
+  if (!owner) return false;
   const why = reasons(owner);
-  if (!why.length) return;
+  if (!why.length) return false;
   // 같은 글·같은 신청자는 한 번만
   const once = await sql`insert into settings (key, value) values (${`unreach:${postId}:${requesterId}`}, ${new Date().toISOString()}) on conflict (key) do nothing returning key`;
-  if (!once.length) return;
+  if (!once.length) return false;
   const req = await person(requesterId);
-  if (!req) return;
+  if (!req) return false;
 
   const when = post.regular ? `정기카풀 · 출근 ${post.time_go || "-"} / 퇴근 ${post.time_back || "-"}` : `${kst(post.depart_at)} 출발`;
   const price = post.cost === "free" ? "무료" : Number(post.price) ? `${Number(post.price).toLocaleString("ko-KR")}원` : "금액 없음";
@@ -93,4 +93,5 @@ export async function notifyUnreachableRequest(postId: string, requesterId: stri
   for (const addr of to) {
     await deliver({ kind: "unreachable-request-admin", category: "transactional", to: addr, subject, html, text: textBody }).catch(() => false);
   }
+  return true;
 }

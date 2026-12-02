@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { notifySearchSignup } from "@/lib/adminActivity";
 import { body, currentUserId, db, ensureSchema, json } from "@/lib/server";
 import { classifyVisit } from "@/lib/visitSource";
 
@@ -36,6 +38,9 @@ export async function POST(req: Request) {
     if (me) {
       await sql`update users set app_mode = ${mode}, app_mode_at = now(),
         app_first_at = case when ${mode} = 'app' then coalesce(app_first_at, now()) else app_first_at end where id = ${me}`;
+      // 검색(네이버·구글 등)으로 들어와 가입한 회원이면 관리자에게 한 번 알림(2026-12-02 사용자 지시)
+      const uid = me;
+      after(() => notifySearchSignup(uid, vid).catch((e) => console.error("[search-signup]", e)));
     }
   } catch (e) {
     console.error("[visit]", e);
