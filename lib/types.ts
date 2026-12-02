@@ -97,6 +97,8 @@ export type Thread = {
   signed?: boolean;
   /** 신청 시각·출발 지난 1회 글·마감한 글(신청 관리 칸) */
   requestedAt?: number;
+  /** 답이 늦어 알려 준 글쓴이 카카오톡 아이디(신청자에게만) */
+  revealedKakao?: string;
   ended?: boolean;
   postClosed?: boolean;
   /** 수락된 상대의 차량(등록했을 때만) */
@@ -107,7 +109,7 @@ export type Thread = {
   unread?: number;
 };
 
-export type User = { id: string; email: string; memberCode?: string; name: string; bio: string; contact: string; contactType: string; photo: string; test?: boolean; notify?: boolean; carNo?: string; carPhoto?: string; gender?: string; rolePref?: string; tier?: DriverTier | ""; verified?: boolean; consented?: boolean; marketing?: boolean; interests?: string[] | null; photoZoom?: boolean; occupation?: string; school?: string; schoolCampus?: string };
+export type User = { id: string; email: string; memberCode?: string; name: string; bio: string; contact: string; contactType: string; photo: string; test?: boolean; notify?: boolean; carNo?: string; carPhoto?: string; gender?: string; rolePref?: string; tier?: DriverTier | ""; verified?: boolean; consented?: boolean; marketing?: boolean; interests?: string[] | null; photoZoom?: boolean; occupation?: string; school?: string; schoolCampus?: string; contactOpen?: boolean };
 
 /** 연락 방법 종류. 값은 DB에 저장되는 키, 표시는 번역해서 보여준다. */
 export const CONTACT_TYPES: [string, string][] = [

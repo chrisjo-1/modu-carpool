@@ -171,6 +171,7 @@ export default function Me({
   const [bio, setBio] = useState("");
   const [contact, setContact] = useState("");
   const [contactType, setContactType] = useState("");
+  const [contactOpen, setContactOpen] = useState(true);
   const [gender, setGender] = useState("");
   const [rolePref, setRolePref] = useState("");
   // 하는 일·소속 학교(2026-11-16): 매칭에만 쓰고 다른 회원에게 보이지 않음
@@ -250,6 +251,7 @@ export default function Me({
     setBio(user?.bio ?? "");
     setContact(user?.contact ?? "");
     setContactType(user?.contactType ?? "");
+    setContactOpen(user?.contactOpen !== false);
     setGender(user?.gender ?? "");
     setRolePref(user?.rolePref || defaultRoleFor(user));
     setOccupation(user?.occupation ?? "");
@@ -286,7 +288,7 @@ export default function Me({
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const r = await api<{ user: User }>("/api/auth", "PATCH", { bio, contact, contactType, gender, rolePref, occupation, school, schoolCampus });
+    const r = await api<{ user: User }>("/api/auth", "PATCH", { bio, contact, contactType, gender, rolePref, occupation, school, schoolCampus, contactOpen });
     setBusy(false);
     if (!r.ok) return toast(t(r.error));
     setUser(r.data.user);
@@ -370,6 +372,12 @@ export default function Me({
                   </select>
                   <input data-block-id="F042" className={`${field} mt-2`} maxLength={60} required disabled={!contactType} aria-label={t("아이디 입력")} placeholder={t(contactType ? "아이디를 입력하세요" : "연락 방법을 먼저 선택하세요")} autoCapitalize="none" autoCorrect="off" value={contact} onChange={(e) => setContact(e.target.value)} />
                   <p className="text-[13px] text-sub">{t("연락 수단은 신청이 수락된 상대에게만 보입니다.")}</p>
+                  {contactType === "kakao" && (
+                    <label data-block-id="F464" className="mt-1 flex items-start gap-2 text-[13px] text-sub">
+                      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent" checked={contactOpen} onChange={(e) => setContactOpen(e.target.checked)} />
+                      <span>{t("답이 늦으면 카카오톡 아이디 알려 주기")} <span className="block">{t("받은 신청에 24시간 넘게 답하지 못하면 그 신청자에게만 카카오톡 아이디를 알려 드려요.")}</span></span>
+                    </label>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <label className="block w-1/2 text-sm text-sub">

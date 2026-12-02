@@ -23,8 +23,8 @@ function isAdminEmail(email: unknown) {
 }
 
 async function profile(id: string) {
-  const rows = await db()`select email, member_code, name, bio, contact, contact_type, photo_v, test, notify, car_no, car_v, tier_set, gender, role_pref, email_verified, terms_at, marketing, interests, occupation, school, school_campus from users where id = ${id}`;
-  return rows.length ? { id, email: rows[0].email, memberCode: rows[0].member_code ?? "", name: rows[0].name, bio: rows[0].bio, contact: rows[0].contact, contactType: rows[0].contact_type, photo: photoUrl(id, rows[0].photo_v), test: rows[0].test === true, notify: rows[0].notify !== false, carNo: rows[0].car_no ?? "", carPhoto: carPhotoUrl(id, rows[0].car_v), tier: driverTier({ carNo: rows[0].car_no ?? "", carPhoto: carPhotoUrl(id, rows[0].car_v), photo: photoUrl(id, rows[0].photo_v), tierSet: rows[0].tier_set }), gender: rows[0].gender ?? "", rolePref: rows[0].role_pref ?? "", verified: rows[0].email_verified !== false, consented: !!rows[0].terms_at, marketing: rows[0].marketing === true, interests: rows[0].interests ?? null, photoZoom: isAdminEmail(rows[0].email), occupation: rows[0].occupation ?? "", school: rows[0].school ?? "", schoolCampus: rows[0].school_campus ?? "" } : null;
+  const rows = await db()`select email, member_code, name, bio, contact, contact_type, photo_v, test, notify, car_no, car_v, tier_set, gender, role_pref, email_verified, terms_at, marketing, interests, occupation, school, school_campus, contact_open from users where id = ${id}`;
+  return rows.length ? { id, email: rows[0].email, memberCode: rows[0].member_code ?? "", name: rows[0].name, bio: rows[0].bio, contact: rows[0].contact, contactType: rows[0].contact_type, photo: photoUrl(id, rows[0].photo_v), test: rows[0].test === true, notify: rows[0].notify !== false, carNo: rows[0].car_no ?? "", carPhoto: carPhotoUrl(id, rows[0].car_v), tier: driverTier({ carNo: rows[0].car_no ?? "", carPhoto: carPhotoUrl(id, rows[0].car_v), photo: photoUrl(id, rows[0].photo_v), tierSet: rows[0].tier_set }), gender: rows[0].gender ?? "", rolePref: rows[0].role_pref ?? "", verified: rows[0].email_verified !== false, consented: !!rows[0].terms_at, marketing: rows[0].marketing === true, interests: rows[0].interests ?? null, photoZoom: isAdminEmail(rows[0].email), occupation: rows[0].occupation ?? "", school: rows[0].school ?? "", schoolCampus: rows[0].school_campus ?? "", contactOpen: rows[0].contact_open !== false } : null;
 }
 
 export async function GET() {
@@ -472,7 +472,8 @@ export async function PATCH(req: Request) {
     const campusIn = text(b.schoolCampus, 30);
     const schoolCampus = !school ? "" : campuses ? (campuses.includes(campusIn) ? campusIn : "") : "";
     await db()`update users set bio = ${text(b.bio, 200)}, contact = ${text(b.contact, 60)}, contact_type = ${contactType}, gender = ${gender}, role_pref = ${rolePref},
-      occupation = ${occupation}, school = ${school}, school_campus = ${schoolCampus}, school_key = ${schoolKey(school)} where id = ${id}`;
+      occupation = ${occupation}, school = ${school}, school_campus = ${schoolCampus}, school_key = ${schoolKey(school)},
+      contact_open = ${b.contactOpen === false ? false : true} where id = ${id}`;
     return json({ user: await profile(id) });
   } catch (e) {
     return fail(e);

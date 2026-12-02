@@ -314,6 +314,12 @@ export default function Chat({ user, enabled, threads, goLogin, openChat, openPo
                           <Tag tone={tone}>{label}</Tag>
                         </button>
                         {th.message && <p className="truncate rounded-lg bg-bg px-3 py-1.5 text-[13px] text-sub">{t("내 메시지")}: {th.message}</p>}
+                        {th.revealedKakao && th.status === "pending" && (
+                          <div data-block-id="C477" data-block-name="글쓴이 카카오톡 아이디" className="rounded-lg bg-accentSoft px-3 py-2 text-[13px] leading-relaxed">
+                            {t("글쓴이 답이 늦어 카카오톡 아이디를 알려 드려요")}: <b className="select-all break-all text-ink">{th.revealedKakao}</b>
+                            <span className="block text-sub">{t("카카오톡에서 친구 추가해 직접 연락해 보세요. 신청은 그대로 남아 있어요.")}</span>
+                          </div>
+                        )}
                         <div className="flex justify-end gap-2">
                           {th.status === "pending" && !th.ended && (
                             <button type="button" data-block-id="B305" data-block-name="신청 취소(목록)" disabled={busyId === th.id} onClick={() => cancel(th)} className="rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-semibold text-ink disabled:opacity-50">

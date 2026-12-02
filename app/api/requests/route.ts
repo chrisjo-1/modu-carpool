@@ -20,7 +20,7 @@ export async function GET() {
       select r.id, r.status, r.message, r.created_at, r.user_id as req_id,
              p.id as post_id, p.role as post_role, p.origin, p.dest, p.origin_area, p.dest_area, p.depart_at, p.cost, p.price, p.regular, p.days, p.time_go, p.time_back, (p.regular and p.leg <> 'back' and exists (select 1 from posts b where b.user_id = p.user_id and b.regular and b.leg = 'back' and b.status <> 'closed')) as paired_back, p.user_id as owner_id,
              ou.photo_v as owner_pv, ru.photo_v as req_pv, ou.car_no as owner_car, ou.car_v as owner_cv, ru.car_no as req_car, ru.car_v as req_cv, ou.tier_set as owner_ts, ru.tier_set as req_ts,
-             ou.name as owner_name, ou.contact as owner_contact, ou.contact_type as owner_ctype,
+             ou.name as owner_name, ou.contact as owner_contact, ou.contact_type as owner_ctype, r.contact_shown_at,
              ru.name as req_name, ru.contact as req_contact, ru.contact_type as req_ctype, ru.bio as req_bio,
              coalesce(rv.stars, 0) as my_stars, (p.regular or p.depart_at < now()) as passed, (not p.regular and p.depart_at < now()) as ended, p.status as post_status,
              (p.regular and r.status = 'accepted' and exists (select 1 from contracts ct where ct.request_id = r.id and ct.status = 'signed')) as signed,
@@ -71,6 +71,8 @@ export async function GET() {
           other: (iAmOwner ? r.req_name : r.owner_name) || "회원",
           otherBio: iAmOwner ? r.req_bio : "",
           contact: accepted ? (iAmOwner ? r.req_contact : r.owner_contact) : null,
+          // 답이 늦어 신청자에게 알려 준 글쓴이 카카오톡 아이디(lib/contactReveal.ts, 신청자에게만)
+          revealedKakao: !iAmOwner && !accepted && r.contact_shown_at && r.owner_ctype === "kakao" ? String(r.owner_contact ?? "") : "",
           contactType: accepted ? (iAmOwner ? r.req_ctype : r.owner_ctype) : "",
           canRate: accepted && !!r.passed,
           myStars: r.my_stars,

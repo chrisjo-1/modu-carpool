@@ -489,6 +489,9 @@ async function buildSchema(sql: ReturnType<typeof db>) {
     created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
   // 워프 메일로 로그인이 안 돼 새 메일로 가입하며 적은 워프 고유번호(크레딧 이관 신청 창에 미리 채움, 2026-11-17)
   await sql`alter table users add column if not exists warp_claim text not null default ''`;
+  // 답이 늦은 신청에 카카오톡 아이디 알려 주기(2026-12-02, 기본 켜짐) · 알려 준 시각
+  await sql`alter table users add column if not exists contact_open boolean not null default true`;
+  await sql`alter table requests add column if not exists contact_shown_at timestamptz`;
   // 로그인 메일 바꾸기(2026-11-17): 새 주소로 보낸 확인 링크, 바꾼 기록(회원 본인·관리자)
   await sql`create table if not exists email_changes (
     token_hash text primary key, user_id uuid not null references users(id) on delete cascade, new_email text not null,
