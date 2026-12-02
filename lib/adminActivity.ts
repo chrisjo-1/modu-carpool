@@ -83,13 +83,15 @@ export async function notifyAdminChat(requestId: string) {
 }
 
 const SEARCH = ["naver", "google", "daum", "bing"];
+/** 이 알림을 켠 때(2026-12-02 09:40 KST 배포). 그 전에 가입한 회원은 처음 접속해도 알리지 않는다(전날 가입자가 '오늘 가입'처럼 오던 문제). */
+const SIGNUP_ALERT_FROM = "2026-12-02T00:40:00Z";
 const JOIN_LABEL: Record<string, string> = { search: "검색", friend: "지인 소개", warp: "워프", member: "회원 추천", other: "기타" };
 
 /** 가입 화면으로 가입한 회원이 검색으로 들어왔으면(방문 경로가 네이버·구글·다음·빙, 또는 가입 경로 '검색') 한 번 알림. /api/visit에서 부른다. */
 export async function notifySearchSignup(userId: string, vid: string) {
   const sql = db();
   const u = (await sql`select id, member_code, name, email, created_at, join_source, role_pref, gender, test from users
-    where id = ${userId} and join_source <> '' and created_at > now() - interval '3 days' and withdrawn_at is null`)[0];
+    where id = ${userId} and join_source <> '' and created_at > now() - interval '3 days' and created_at >= ${SIGNUP_ALERT_FROM}::timestamptz and withdrawn_at is null`)[0];
   if (!u || u.test) return;
   const visits = await sql`select source, ref_host, landing, mode, day from site_visits
     where (user_id = ${userId} or vid = ${vid}) and day >= (now() at time zone 'Asia/Seoul')::date - 3 order by day, first_at`;
@@ -109,7 +111,8 @@ export async function notifySearchSignup(userId: string, vid: string) {
     ["역할", u.role_pref === "driver" ? "운전자" : u.role_pref === "rider" ? "탑승자" : "-"],
   ];
   const via = hit ? sourceLabel(String(hit.source)) : "검색";
-  await send("admin-search-signup", `[모두의카풀 관리자] ${via} 검색으로 가입 · ${u.member_code || u.name}`, rows,
+  const joinedDay = kst(u.created_at).slice(5, 10).replace("-", "/");
+  await send("admin-search-signup", `[모두의카풀 관리자] ${via} 검색으로 가입 · ${u.member_code || u.name} · ${joinedDay} 가입`, rows,
     "검색으로 들어와 가입한 회원이에요. 가입마다 한 번 보내요.",
     { title: `[관리자] ${via} 검색으로 새 회원이 가입했어요`, body: `${u.member_code || ""} ${u.name || ""}`.trim().slice(0, 120), url: "/admin", tag: `adm-signup-${userId}` });
 }
