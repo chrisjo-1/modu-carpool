@@ -371,11 +371,11 @@ export default function Me({
                     ))}
                   </select>
                   <input data-block-id="F042" className={`${field} mt-2`} maxLength={60} required disabled={!contactType} aria-label={t("아이디 입력")} placeholder={t(contactType ? "아이디를 입력하세요" : "연락 방법을 먼저 선택하세요")} autoCapitalize="none" autoCorrect="off" value={contact} onChange={(e) => setContact(e.target.value)} />
-                  <p className="text-[13px] text-sub">{t("연락 수단은 신청이 수락된 상대에게만 보입니다.")}</p>
-                  {contactType === "kakao" && (
+                  <p className="text-[13px] text-sub">{t("연락 수단은 신청이 수락된 상대에게 보이고, 답이 늦을 땐 비상연락망으로 신청자에게도 알려 드려요.")}</p>
+                  {!!contactType && (
                     <label data-block-id="F464" className="mt-1 flex items-start gap-2 text-[13px] text-sub">
                       <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent" checked={contactOpen} onChange={(e) => setContactOpen(e.target.checked)} />
-                      <span>{t("답이 늦으면 카카오톡 아이디 알려 주기")} <span className="block">{t("받은 신청에 24시간 넘게 답하지 못하면 그 신청자에게만 카카오톡 아이디를 알려 드려요.")}</span></span>
+                      <span>{t("답이 늦으면 연락처 알려 주기 (비상연락망)")} <span className="block">{t("받은 신청에 24시간 넘게 답하지 못하면 그 신청자에게만 위 아이디를 알려 드려요.")}</span></span>
                     </label>
                   )}
                 </div>

@@ -71,8 +71,9 @@ export async function GET() {
           other: (iAmOwner ? r.req_name : r.owner_name) || "회원",
           otherBio: iAmOwner ? r.req_bio : "",
           contact: accepted ? (iAmOwner ? r.req_contact : r.owner_contact) : null,
-          // 답이 늦어 신청자에게 알려 준 글쓴이 카카오톡 아이디(lib/contactReveal.ts, 신청자에게만)
-          revealedKakao: !iAmOwner && !accepted && r.contact_shown_at && r.owner_ctype === "kakao" ? String(r.owner_contact ?? "") : "",
+          // 답이 늦어 신청자에게 알려 준 글쓴이 비상 연락처(lib/contactReveal.ts, 신청자에게만)
+          revealedContact: !iAmOwner && !accepted && r.contact_shown_at ? String(r.owner_contact ?? "") : "",
+          revealedType: !iAmOwner && !accepted && r.contact_shown_at ? String(r.owner_ctype ?? "") : "",
           contactType: accepted ? (iAmOwner ? r.req_ctype : r.owner_ctype) : "",
           canRate: accepted && !!r.passed,
           myStars: r.my_stars,

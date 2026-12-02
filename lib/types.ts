@@ -97,8 +97,9 @@ export type Thread = {
   signed?: boolean;
   /** 신청 시각·출발 지난 1회 글·마감한 글(신청 관리 칸) */
   requestedAt?: number;
-  /** 답이 늦어 알려 준 글쓴이 카카오톡 아이디(신청자에게만) */
-  revealedKakao?: string;
+  /** 답이 늦어 알려 준 글쓴이 비상 연락처(SNS, 신청자에게만) */
+  revealedContact?: string;
+  revealedType?: string;
   ended?: boolean;
   postClosed?: boolean;
   /** 수락된 상대의 차량(등록했을 때만) */
