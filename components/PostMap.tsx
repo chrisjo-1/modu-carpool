@@ -5,7 +5,12 @@ import { Sparkle } from "./MapSparkle";
 import type { Post } from "@/lib/types";
 import { Card, Tag, api, btnPrimary, scheduleText, useLang, useT } from "./ui";
 
-type Line = { role: "driver" | "rider"; warp: boolean; chance: number; timeFit: boolean; o: [number, number]; d: [number, number]; postId: string };
+type Line = {
+  role: "driver" | "rider"; warp: boolean; chance: number; timeFit: boolean; o: [number, number]; d: [number, number]; postId: string;
+  origin?: string; dest?: string; oArea?: string; dArea?: string; code?: string; regular?: boolean; timeGo?: string; departAt?: number; onRoute?: boolean;
+};
+/** 같은 길 회원의 글을 앱 안에서 연다(App openPostById) */
+const openPostId = (id: string) => window.dispatchEvent(new CustomEvent("modu:open-post", { detail: id }));
 type Insights = { km: number; drivers: number; riders: number; hours: Record<string, number>; spots: { lat: number; lng: number; n: number }[]; dest: { drivers: number; riders: number } };
 type Lines = { lines: Line[]; total: number; warp: number; fit: number; insights?: Insights | null };
 const BLUE = "#2F6BFF", GREEN = "#00754A"; // 토큰 accent·mint와 같은 값(leaflet 선 색은 글자로 넘겨야 함)
@@ -195,8 +200,14 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
     for (const m of match?.lines ?? []) {
       const c = m.role === "driver" ? BLUE : GREEN;
       const op = m.timeFit ? 0.9 : 0.4;
-      r.L.polyline([m.o, m.d], { color: c, weight: m.timeFit ? 3 : 2, opacity: op, dashArray: m.warp ? "4 6" : undefined }).addTo(r.line);
-      r.L.circleMarker(m.o, { radius: 4, color: "#fff", weight: 1, fillColor: c, fillOpacity: op }).addTo(r.line);
+      const pl = r.L.polyline([m.o, m.d], { color: c, weight: m.timeFit ? 3 : 2, opacity: op, dashArray: m.warp ? "4 6" : undefined }).addTo(r.line);
+      const om = r.L.circleMarker(m.o, { radius: 4, color: "#fff", weight: 1, fillColor: c, fillOpacity: op }).addTo(r.line);
+      // 같은 길 회원 경로를 누르면 그 글로 이동(2026-12-02 사용자 지시). 워프 회원은 글이 없어 열지 않는다.
+      if (m.postId) {
+        const go = () => openPostId(m.postId);
+        pl.on("click", go); om.on("click", go);
+        pl.setStyle({ weight: m.timeFit ? 5 : 4 });
+      }
       r.L.circleMarker(m.d, { radius: 3, color: c, weight: 1.5, fillColor: "#fff", fillOpacity: 1, opacity: op }).addTo(r.line);
       pts.push(m.o, m.d);
     }
@@ -260,11 +271,77 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
           <p className="text-[17px] font-semibold">{sel.origin} → {sel.dest}</p>
           <p className="num text-[14px] text-sub">{scheduleText(sel, lang)} · {sel.owner}</p>
           {sel.destLat != null && <Insight match={match} role={sel.role} driverView={driverView} />}
+          {sel.destLat != null && match && match.lines.length > 0 && <MatchList lines={match.lines} mine={!!sel.mine} total={match.total} />}
           <button data-block-id="B209" data-block-name="지도에서 글 보기" className={btnPrimary} onClick={() => onOpen(sel)}>{t("자세히 보기")}</button>
         </Card>
       ) : (
         placed.length > 0 && <p className="px-1 text-center text-[14px] text-sub">{t("핀을 누르면 카풀 정보를 볼 수 있어요.")}</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * 경로 분석 아래 '매칭 가능성 있는 회원' 목록(C476, 2026-12-02 사용자 지시 '지도에서 나와 매칭 가능성 있는 운전자·탑승자 보기, 선택하면 해당 게시글로 이동').
+ * 매칭률 순, [전체|운전자|탑승자] 칩. 누르면 그 글 상세를 연다. 워프 회원(글 없음)은 지역만 보이고 누를 수 없다.
+ */
+function MatchList({ lines, mine, total }: { lines: Line[]; mine: boolean; total: number }) {
+  const t = useT();
+  const lang = useLang();
+  const [role, setRole] = useState<"all" | "driver" | "rider">("all");
+  const drivers = lines.filter((l) => l.role === "driver").length;
+  const riders = lines.length - drivers;
+  const shown = [...lines].filter((l) => role === "all" || l.role === role).sort((a, b) => Number(b.timeFit) - Number(a.timeFit) || Number(!!b.postId) - Number(!!a.postId) || b.chance - a.chance);
+  const when = (l: Line) =>
+    l.regular ? `${t("정기")} ${l.timeGo || ""}`.trim()
+      : l.departAt ? new Date(l.departAt).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" }) : "";
+  const chip = (k: typeof role, label: string, n: number) => (
+    <button key={k} type="button" aria-pressed={role === k} onClick={() => setRole(k)} disabled={n === 0 && k !== "all"}
+      className={`min-h-0 rounded-full border px-3 py-1 text-[13px] font-semibold disabled:opacity-40 ${role === k ? "border-brand bg-brand text-white" : "border-line bg-white text-ink"}`}>{label} {n}</button>
+  );
+  return (
+    <div data-block-id="C476" data-block-name="매칭 가능성 있는 회원" className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[15px] font-semibold">{mine ? t("나와 매칭 가능성 있는 회원") : t("이 경로와 매칭 가능성 있는 회원")}</p>
+        <div className="flex gap-1.5">{chip("all", t("전체"), lines.length)}{chip("driver", t("운전자"), drivers)}{chip("rider", t("탑승자"), riders)}</div>
+      </div>
+      <ul className="space-y-1.5">
+        {shown.map((l, i) => {
+          const body = (
+            <>
+              <span className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${l.role === "driver" ? "bg-accentSoft text-accent" : "bg-mintSoft text-mint"}`}>{l.role === "driver" ? t("운전자") : t("탑승자")}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-semibold">{l.warp ? `${l.oArea || "-"} → ${l.dArea || "-"}` : `${l.origin} → ${l.dest}`}</span>
+                <span className="block truncate text-[12px] text-sub">
+                  {l.warp ? t("워프 회원 · 운영팀이 연결을 도와드려요") : [l.code, l.oArea && l.dArea ? `${l.oArea} → ${l.dArea}` : "", when(l)].filter(Boolean).join(" · ")}
+                </span>
+                {(l.timeFit || l.onRoute) && (
+                  <span className="mt-0.5 flex gap-1">
+                    {l.timeFit && <span className="rounded bg-mintSoft px-1.5 text-[11px] font-semibold text-mint">{t("요일·시간 맞음")}</span>}
+                    {l.onRoute && <span className="rounded bg-bg px-1.5 text-[11px] text-sub">{t("가는 길 위")}</span>}
+                  </span>
+                )}
+              </span>
+              <span className="num shrink-0 text-right">
+                <b className="block text-[16px] text-brand">{l.chance}%</b>
+                {l.postId && <span className="text-[11px] text-sub">{t("글 보기")} ›</span>}
+              </span>
+            </>
+          );
+          return (
+            <li key={l.postId || `w${i}`}>
+              {l.postId ? (
+                <button type="button" data-block-id="B542" data-block-name="매칭 회원 글 보기" onClick={() => openPostId(l.postId)}
+                  className="flex w-full items-start gap-2 rounded-xl border border-line bg-white p-3 text-left active:bg-bg">{body}</button>
+              ) : (
+                <div className="flex items-start gap-2 rounded-xl border border-dashed border-line bg-white p-3 opacity-80">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {total > lines.length && <p className="text-[12px] text-sub">{t("매칭률 높은 순으로")} {lines.length}{t("명만 보여 드려요")} · {t("전체")} {total}{t("명")}</p>}
+      <p className="text-[12px] text-sub">{t("지도의 파란·초록 선을 눌러도 그 글로 이동해요.")}</p>
     </div>
   );
 }

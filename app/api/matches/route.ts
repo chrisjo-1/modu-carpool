@@ -43,6 +43,9 @@ export async function GET(req: Request) {
       const lines = items.slice(0, 15).filter((m) => m.dLat != null).map((m) => ({
         role: m.role, warp: m.warp, chance: m.chance, timeFit: m.timeFit,
         o: [m.oLat, m.oLng], d: [m.dLat, m.dLng], postId: m.warp ? "" : m.postId,
+        // 지도 아래 목록용(2026-12-02 사용자 지시). 워프 정기카풀은 집·회사 주소라 장소 이름·코드는 빼고 지역만
+        origin: m.warp ? "" : m.origin, dest: m.warp ? "" : m.dest, oArea: m.oArea, dArea: m.dArea, code: m.warp ? "" : m.code,
+        regular: m.regular, timeGo: m.timeGo, departAt: m.departAt, onRoute: m.onRoute, dayOk: m.dayOk,
       }));
       return json({ lines, total: items.length, warp: items.filter((m) => m.warp).length, fit: items.filter((m) => m.timeFit).length, insights });
     }
