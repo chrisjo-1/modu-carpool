@@ -405,7 +405,20 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
       const hit = id && list.find((p) => p.id === id);
       if (hit) setOpen(hit);
       else if (id) void openPostById(id); // 목록(최근 300개) 밖의 글은 그 글 하나만 받아 연다
-      else if (!id) {
+      if (id) {
+        // 링크로 한 번 열었으면 주소에서 글 번호를 지운다(앱을 다시 열 때마다 같은 글이 뜨던 문제, 2026-12-04 사용자 지적)
+        const u = new URL(location.href);
+        u.searchParams.delete("p");
+        history.replaceState(null, "", u.pathname + u.search);
+      }
+      // 열어 둔 글 다시 띄우기는 새로고침했을 때만(앱을 새로 열 때는 띄우지 않음)
+      let reloaded = false;
+      try {
+        reloaded = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
+      } catch {
+        /* 무시 */
+      }
+      if (!id && reloaded) {
         let savedOpen: string | null = null;
         try {
           savedOpen = sessionStorage.getItem("modu.open");
