@@ -207,6 +207,13 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
   const [sharedPost, setSharedPost] = useState("");
   const [noticeFocus, setNoticeFocus] = useState(0);
   const [nextCredit, setNextCredit] = useState(false);
+  // 개인정보 삭제·탈퇴 동의 문자 링크(/s/코드 → ?next=leave, 2026-12-07): 비번 설정·로그인을 마치면 탈퇴 창을 연다
+  const [nextLeave, setNextLeave] = useState(false);
+  useEffect(() => {
+    if (!nextLeave || !user) return;
+    setNextLeave(false);
+    setLeaveOpen(true);
+  }, [nextLeave, user]);
   const [feedbackFirst, setFeedbackFirst] = useState<boolean | "credit">(false);
   // 크레딧 이관 안내 링크로 들어온 회원: 로그인(또는 비번 설정)이 끝나면 내 정보 › 크레딧 이관 신청 창을 바로 연다
   useEffect(() => {
@@ -329,6 +336,10 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
       // 크레딧 이관 안내 링크(/s/코드·/credit): 비번 설정·로그인을 마치면 크레딧 이관 신청 창을 연다(2026-11-17)
       if (q.get("next") === "credit") {
         setNextCredit(true);
+        if (!reset) history.replaceState(null, "", location.pathname);
+      }
+      if (q.get("next") === "leave") {
+        setNextLeave(true);
         if (!reset) history.replaceState(null, "", location.pathname);
       }
       // 탈퇴 확인 링크: 메일의 링크로 들어오면 탈퇴를 완료한다.
@@ -765,7 +776,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
         {booted && installGate !== "off" && !linkVisit && !resetToken && !withdrawToken && !counselOpen && !leaveOpen && <InstallGate mode={installGate} />}
         {user && user.consented === false && !user.test && !consentLater && <ConsentSheet setUser={setUser} onClose={() => setConsentLater(true)} toast={setToastMsg} />}
         {withdrawToken && <Withdraw token={withdrawToken} onClose={() => setWithdrawToken("")} />}
-        {leaveOpen && !withdrawToken && <Withdraw initialEmail={user?.email ?? ""} onClose={() => setLeaveOpen(false)} />}
+        {leaveOpen && !withdrawToken && <Withdraw initialEmail={user?.email ?? ""} self={!!user} onClose={() => setLeaveOpen(false)} />}
         {counselOpen && <Counsel toast={setToastMsg} onClose={() => setCounselOpen(false)} />}
         {resetToken && (
           <ResetSheet

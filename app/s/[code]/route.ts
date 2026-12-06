@@ -25,10 +25,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ code: st
       where code = ${code} and expires_at > now() returning user_id, next`;
     if (!r.length) return home;
     // 링크를 누른 뒤 열 화면(크레딧 이관 신청 등). 로그인·비번 설정을 마치면 앱이 이어서 연다.
+    // 'leave'(개인정보 삭제·탈퇴 동의 문자, 2026-12-07)면 비번 설정·로그인 뒤 탈퇴 창을 연다(?next=leave).
     // 'p:글ID'(관리자가 앱에서 보낸 매칭 안내 문자, 2026-11-23)면 그 글을 연다(?p=글ID).
     const nx = String(r[0].next ?? "");
     const postId = /^p:[0-9a-f-]{36}$/i.test(nx) ? nx.slice(2) : "";
-    const nextQ = nx === "credit" ? "next=credit" : postId ? `p=${postId}` : "";
+    const nextQ = nx === "credit" ? "next=credit" : nx === "leave" ? "next=leave" : postId ? `p=${postId}` : "";
     const u = await sql`select id, pw_reset_required from users where id = ${r[0].user_id} and withdrawn_at is null and not blocked`;
     if (!u.length || !u[0].pw_reset_required) return NextResponse.redirect(`${SITE_URL}/${nextQ ? `?${nextQ}` : ""}`, 302);
     const token = randomBytes(32).toString("hex");

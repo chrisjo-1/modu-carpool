@@ -372,6 +372,9 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`alter table warp_pools add column if not exists geo_rechk_at timestamptz`;
   await sql`create table if not exists phone_view_log (
     id bigserial primary key, kind text not null, ref text not null, ip text not null default '', at timestamptz not null default now())`;
+  // 개인정보 삭제·탈퇴 동의 안내 문자(관리자가 한 명씩 문자 앱으로 보냄): 회원(워프 고유번호)마다 보낸 시각, 같은 사람에게 두 번 보내지 않게
+  await sql`create table if not exists leave_sms_sent (
+    warp_id text primary key, sent_at timestamptz not null default now(), link_code text not null default '')`;
   await sql`create table if not exists admin_notify_log (
     id bigserial primary key, target text not null, channel text not null, title text not null, result text not null default '', at timestamptz not null default now())`;
   await sql`create table if not exists chat_access_log (

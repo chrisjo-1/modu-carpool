@@ -65,3 +65,27 @@ export async function performPurgeInfo(email: string) {
 }
 
 export const hashWithdrawToken = (t: string) => createHash("sha256").update(t).digest("hex");
+
+/**
+ * 로그인한 본인이 탈퇴 창에서 바로 처리(2026-12-07 사용자 지시 '문자 링크로 앱에 접속해 가입 절차를 마친 후 탈퇴').
+ * 비밀번호로 로그인한 상태라 메일 확인을 건너뛴다(문자로 받는 분은 메일이 안 닿는 경우가 많음).
+ * purge는 계정을 그대로 쓰므로 비밀번호를 바꾸지 않는다. 계정 메일과 이 계정에 묶인 워프 명단(메일이 달라도) 모두 지운다.
+ * 돌려주는 값: 처리한 계정 메일(없으면 빈 글자).
+ */
+export async function performSelfLeave(userId: string, kind: "withdraw" | "purge"): Promise<string> {
+  const sql = db();
+  const u = (await sql`select email from users where id = ${userId} and withdrawn_at is null`)[0];
+  if (!u) return "";
+  const e = normEmail(u.email);
+  if (e) await clearPersonal(e);
+  await sql`update users set old_name = null, contact = '', contact_type = '' where id = ${userId}`;
+  await sql`update legacy_members set name = null, nickname = null, gender = null, phone = null, phone_norm = null, phone_h = null,
+    naver_id = null, kakao_id = null, memo = '' where matched_user = ${userId}`;
+  if (kind === "withdraw") {
+    if (e) await performWithdraw(e);
+    await sql`update users set withdrawn_at = coalesce(withdrawn_at, now()) where id = ${userId}`;
+    await sql`update legacy_members set withdrawn = true, withdrawn_at = coalesce(withdrawn_at, now())
+      where matched_user = ${userId} and not coalesce(withdrawn, false)`;
+  }
+  return e ?? "";
+}

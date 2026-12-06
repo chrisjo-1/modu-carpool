@@ -13,9 +13,10 @@ type Kind = "withdraw" | "purge";
  * - 기본: 메일 주소를 넣으면 상태를 알려 준다. 이용 중이면 탈퇴 신청, 또는 (가입 계정이 있으면) 계속 이용하며 개인정보만 삭제를 고른다.
  * - token이 있으면: 메일의 확인 링크(?withdraw=토큰)로 들어온 것이므로 그 처리를 완료한다.
  * - initialEmail이 있으면(로그인한 회원이 내 정보 설정에서 열었을 때): 메일 주소를 채우고 바로 상태를 확인한다.
+ * - self(로그인한 본인): 메일 확인 없이 창에서 한 번 더 확인한 뒤 바로 처리한다(2026-12-07, 문자 안내 링크로 가입을 마친 워프(풀럭) 회원).
  * 워프 기존 회원과 모두의카풀 가입 회원 모두 이 창구를 쓴다.
  */
-export default function Withdraw({ token = "", initialEmail = "", onClose }: { token?: string; initialEmail?: string; onClose: () => void }) {
+export default function Withdraw({ token = "", initialEmail = "", self = false, onClose }: { token?: string; initialEmail?: string; self?: boolean; onClose: () => void }) {
   const [email, setEmail] = useState(initialEmail);
   const [state, setState] = useState<State | "">("");
   const [account, setAccount] = useState(false);
@@ -24,6 +25,7 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
   const [msg, setMsg] = useState("");
   const [sent, setSent] = useState<{ to: string; kind: Kind } | null>(null);
   const [done, setDone] = useState<Kind | "">("");
+  const [ask, setAsk] = useState<Kind | "">("");
   const started = useRef(false);
 
   useEffect(() => {
@@ -81,7 +83,18 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
     setNewWarp(!!r.data.newWarp);
   };
 
+  const runSelf = async (kind: Kind) => {
+    setBusy(true);
+    setMsg("");
+    const r = await api<{ kind: Kind }>("/api/withdraw", "POST", { action: "self", kind });
+    setBusy(false);
+    setAsk("");
+    if (!r.ok) return setMsg(r.error);
+    setDone(r.data.kind);
+  };
+
   const request = async (kind: Kind) => {
+    if (self) return setAsk(kind);
     setBusy(true);
     setMsg("");
     const r = await api<{ sentTo: string }>("/api/withdraw", "POST", { action: "request", email, kind });
@@ -89,6 +102,24 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
     if (!r.ok) return setMsg(r.error);
     setSent({ to: r.data.sentTo, kind });
   };
+
+  if (self && done) {
+    const close = () => { onClose(); if (done === "withdraw") location.replace("/"); };
+    return (
+      <Sheet title="처리 완료" blockId="S086" onClose={close}>
+        <div className="space-y-4 py-2">
+          {done === "withdraw" && <p className="text-[17px] font-semibold text-ink">정상적으로 탈퇴되었어요. 그동안 이용해 주셔서 고맙습니다.</p>}
+          {done === "purge" && (
+            <div className="space-y-2">
+              <p className="text-[17px] font-semibold text-ink">휴대폰 번호 등 개인정보를 삭제했어요.</p>
+              <p className="text-[15px] leading-relaxed text-sub">계정과 크레딧은 그대로예요. 지금처럼 계속 이용하시면 돼요.</p>
+            </div>
+          )}
+          <button type="button" className={btnGhost} onClick={close}>닫기</button>
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet title="탈퇴 여부 확인" blockId="S085" onClose={onClose}>
@@ -107,7 +138,19 @@ export default function Withdraw({ token = "", initialEmail = "", onClose }: { t
         {state === "none" && <p className="rounded-xl bg-bg px-4 py-3 text-[15px] leading-relaxed text-ink">가입 시 사용한 메일 주소가 아니거나 이미 삭제 처리된 메일이에요.</p>}
         {state === "active" && !sent && (
           <div className="space-y-4">
-            <p className="rounded-xl bg-bg px-4 py-3 text-[15px] leading-relaxed text-ink">아직 탈퇴가 처리되지 않았어요. 아래에서 골라 주세요. 확인 링크는 이 메일 주소로 보내 드려요.</p>
+            <p className="rounded-xl bg-bg px-4 py-3 text-[15px] leading-relaxed text-ink">{self ? "아래에서 골라 주세요. 한 번 더 확인한 뒤 바로 처리돼요." : "아직 탈퇴가 처리되지 않았어요. 아래에서 골라 주세요. 확인 링크는 이 메일 주소로 보내 드려요."}</p>
+            {ask && (
+              <div data-block-id="C480" data-block-name="바로 처리 확인" className="space-y-3 rounded-xl border border-line bg-white px-4 py-3">
+                <p className="text-[15px] font-semibold leading-relaxed text-ink">
+                  {ask === "purge" ? "휴대폰 번호·이름·연락처 등 개인정보를 지울까요? 계정과 크레딧은 그대로예요." : "정말 탈퇴할까요? 로그인과 글 노출이 멈추고 개인정보가 삭제돼요. 되돌릴 수 없어요."}
+                </p>
+                <div className="flex gap-2">
+                  <button type="button" data-block-id="B545" data-block-name="바로 처리하기" disabled={busy} onClick={() => runSelf(ask)}
+                    className={ask === "purge" ? btnOrange : btnPrimary}>{busy ? "처리 중이에요…" : ask === "purge" ? "개인정보 삭제하기" : "탈퇴하기"}</button>
+                  <button type="button" className={btnGhost} disabled={busy} onClick={() => setAsk("")}>그만두기</button>
+                </div>
+              </div>
+            )}
             {account && (
               <div className="space-y-2">
                 <button data-block-id="B068" data-block-name="개인정보만 삭제하기" className={btnOrange} disabled={busy} onClick={() => request("purge")}>계속 이용하며 개인정보만 삭제</button>
