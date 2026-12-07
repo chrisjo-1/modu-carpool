@@ -375,6 +375,12 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   // 개인정보 삭제·탈퇴 동의 안내 문자(관리자가 한 명씩 문자 앱으로 보냄): 회원(워프 고유번호)마다 보낸 시각, 같은 사람에게 두 번 보내지 않게
   await sql`create table if not exists leave_sms_sent (
     warp_id text primary key, sent_at timestamptz not null default now(), link_code text not null default '')`;
+  // 공식 모델 지원서(2026-12-07 사용자 지시): 공개 신청 페이지 /model, 관리자 '모델 지원' 탭
+  await sql`create table if not exists model_applications (
+    id bigserial primary key, name text not null, age_group text not null default '', contact text not null,
+    career text not null default '', link text not null default '', intro text not null default '',
+    photos jsonb not null default '[]'::jsonb, status text not null default 'new', memo text not null default '',
+    ip text not null default '', created_at timestamptz not null default now())`;
   await sql`create table if not exists admin_notify_log (
     id bigserial primary key, target text not null, channel text not null, title text not null, result text not null default '', at timestamptz not null default now())`;
   await sql`create table if not exists chat_access_log (

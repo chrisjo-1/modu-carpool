@@ -34,6 +34,7 @@ const AdminFeedback = dynamic(() => import("@/components/admin/Feedback"), { ssr
 const AdminHelp = dynamic(() => import("@/components/admin/Help"), { ssr: false });
 const AdminStats = dynamic(() => import("@/components/admin/Stats"), { ssr: false });
 const AdminDocs = dynamic(() => import("@/components/admin/Docs"), { ssr: false });
+const AdminModels = dynamic(() => import("@/components/admin/Models"), { ssr: false });
 const AdminRadius = dynamic(() => import("@/components/admin/Radius"), { ssr: false });
 const AdminSite = dynamic(() => import("@/components/admin/Site"), { ssr: false });
 const AdminBanners = dynamic(() => import("@/components/admin/Banners"), { ssr: false });
@@ -84,7 +85,7 @@ function memberType(u: { is_warp: boolean; is_new_warp: boolean; pw_reset_requir
 }
 
 const NO_FILTER: UserFilter = { gen: "", role: "", status: "", origin: "", from: "", to: "", seen: "", has: "", withTest: false };
-type TabId = "leavesms" | "seo" | "visits" | "oplog" | "safety" | "stats" | "posts" | "users" | "requests" | "flags" | "legacy" | "credits" | "notices" | "keywords" | "feedback" | "docs" | "radius" | "calls" | "site" | "demo" | "help" | "mail" | "send" | "subway" | "flows" | "simulate" | "counsel" | "chats" | "pools" | "warpsync";
+type TabId = "models" | "leavesms" | "seo" | "visits" | "oplog" | "safety" | "stats" | "posts" | "users" | "requests" | "flags" | "legacy" | "credits" | "notices" | "keywords" | "feedback" | "docs" | "radius" | "calls" | "site" | "demo" | "help" | "mail" | "send" | "subway" | "flows" | "simulate" | "counsel" | "chats" | "pools" | "warpsync";
 
 /** 관리자 탭 묶음(이름표·색). 새 탭을 만들면 알맞은 묶음에 넣는다. */
 const TAB_GROUPS: { label: string; text: string; soft: string; on: string; tabs: [TabId, string][] }[] = [
@@ -92,7 +93,7 @@ const TAB_GROUPS: { label: string; text: string; soft: string; on: string; tabs:
   { label: "회원", text: "text-mint", soft: "bg-mintSoft", on: "bg-mint border-mint", tabs: [["users", "회원"], ["credits", "크레딧"], ["legacy", "구 워프 이전"]] },
   { label: "카풀", text: "text-sky-700", soft: "bg-sky-50", on: "bg-sky-700 border-sky-700", tabs: [["posts", "카풀 글"], ["requests", "신청·매칭"], ["pools", "정기 매칭"], ["warpsync", "워프동기화"], ["calls", "CALL"], ["demo", "임시글"], ["keywords", "키워드"], ["radius", "반경"]] },
   { label: "안전", text: "text-warn", soft: "bg-warnSoft", on: "bg-warn border-warn", tabs: [["chats", "채팅"], ["safety", "안심동행"], ["flags", "신고·차단"], ["feedback", "의견"], ["counsel", "상담"]] },
-  { label: "소통", text: "text-violet", soft: "bg-violetSoft", on: "bg-violet border-violet", tabs: [["notices", "공지"], ["mail", "메일"], ["send", "발송"], ["leavesms", "개인정보 문자"], ["help", "도움말"]] },
+  { label: "소통", text: "text-violet", soft: "bg-violetSoft", on: "bg-violet border-violet", tabs: [["notices", "공지"], ["mail", "메일"], ["send", "발송"], ["leavesms", "개인정보 문자"], ["models", "모델 지원"], ["help", "도움말"]] },
   { label: "설정", text: "text-sub", soft: "bg-bg", on: "bg-ink border-ink", tabs: [["site", "사이트"], ["seo", "SEO 키워드"], ["docs", "약관"], ["subway", "지하철"], ["simulate", "앉아가기 시뮬레이션"]] },
 ];
 const REASON: Record<string, string> = { noshow: "노쇼", rude: "비매너", photo: "타인 사진", promo: "홍보성", illegal: "불법", etc: "기타" };
@@ -566,6 +567,7 @@ export default function Admin() {
       {tab === "site" && <><AdminSite /><AdminInstall /><AdminRepost /><AdminPopups /><AdminBanners /><AdminChatBanner /><AdminBubbles /></>}
       {tab === "docs" && <AdminDocs />}
       {tab === "radius" && <AdminRadius />}
+      {tab === "models" && <AdminModels />}
       {tab === "demo" && <AdminDemo />}
 
       {tab === "flags" && (
