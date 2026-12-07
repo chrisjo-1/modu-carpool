@@ -19,6 +19,7 @@ export default function PublicPage({ blockId, name, crumbs, children }: { blockI
         <a href="/" className="inline-block rounded-xl bg-accent px-5 py-3 text-[15px] font-semibold text-white">모두의카풀 시작하기</a>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-[14px] text-sub">
           <a href="/carpool-app" className="underline">카풀 앱 · 카풀 구하는 법</a>
+          <a href="/model" className="underline">공식 모델 모집</a>
           <a href="/carpool" className="underline">지역별 카풀</a>
           <a href="/subway" className="underline">지하철 앉아가기</a>
         </p>
