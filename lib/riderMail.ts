@@ -180,6 +180,8 @@ export async function maybeRunRiderMail() {
       where p.role = 'rider' and p.rider_mail_at is null and p.status <> 'closed' and not coalesce(p.demo, false)
         and not u.test and u.withdrawn_at is null and not u.blocked
         and p.origin_lat is not null and p.dest_lat is not null and (p.regular or p.depart_at > now())
+        -- 올라온 지 3일 안의 새 글만(2026-12-07 사용자 지시: 한 달 전 워프 글까지 '새로 올렸어요'로 가던 문제)
+        and p.created_at > now() - interval '3 days'
       order by p.created_at desc limit ${POSTS_PER_RUN})
     returning id`;
   // 한 번 실행은 40초 안에서만(응답 뒤 작업이 너무 길어지지 않게). 못 다 보낸 글도 처리한 것으로 두고 다음 글로 넘어간다.
