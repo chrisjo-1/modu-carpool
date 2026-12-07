@@ -47,7 +47,7 @@ function CallTime({ value, onChange }: { value: number; onChange: (ms: number) =
         <input type="datetime-local" className="num w-full rounded-xl border border-line bg-white px-3 py-3 text-[16px] text-ink outline-none focus:border-mint"
           min={toLocalInput(Date.now() + 30 * 60_000)} value={custom} onChange={(e) => { setCustom(e.target.value); onChange(new Date(e.target.value).getTime()); }} />
       )}
-      <p className="text-[13px] text-sub">{t("카풀은 운전자도 일정이 있어 최소 30분 뒤부터 부를 수 있어요.")} {t("출발")} {when(value, lang)} · {t("출발 15분 전까지 수락하는 분이 없으면 호출이 저절로 끝나요.")}</p>
+      <p className="text-[13px] text-sub">{t("카풀은 운전자도 일정이 있어 최소 30분 뒤부터 부를 수 있어요.")} {t("출발")} {when(value, lang)} · {t("출발 15분 전까지 수락하는 분이 없으면 호출이 저절로 끝나요.")} {t("CALL은 안심동행 운영 시간(오전 6시~밤 10시)에만 보낼 수 있어요.")}</p>
     </div>
   );
 }

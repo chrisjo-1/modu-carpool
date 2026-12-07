@@ -1,3 +1,4 @@
+import { SAFETY_CLOSE_HOUR, SAFETY_OPEN_HOUR, safetyOpen } from "./safety";
 import { db } from "./server";
 import { sendPush, pushText } from "./push";
 import { adjust, spend } from "./credits";
@@ -22,6 +23,7 @@ export const LOCATION_FRESH_MIN = 60;
 export const CALL_MIN_LEAD_MIN = 30;
 export const CALL_MAX_LEAD_H = 24;
 export const CALL_EXPIRE_BEFORE_MIN = 15;
+export const CALL_HOURS_TEXT = `오전 ${SAFETY_OPEN_HOUR}시~밤 ${SAFETY_CLOSE_HOUR - 12}시`;
 export const CALL_TIME_MATCH_MIN = 30;
 
 /** 보낸 출발 시각(ms)을 확인한다. 없으면 30분 뒤. */
@@ -29,6 +31,9 @@ export function callDepart(v: unknown): Date | { error: string } {
   const now = Date.now();
   const ms = v == null || v === "" ? now + CALL_MIN_LEAD_MIN * 60_000 : Number(v);
   if (!Number.isFinite(ms)) return { error: "출발 시각을 다시 골라 주세요." };
+  // 안심동행 운영 시간(06~22시 KST)에만(2026-12-08 사용자 지시 '콜은 안심동행 운영시간대로 제한'): 보내는 시각과 출발 시각 모두
+  if (!safetyOpen(now)) return { error: `CALL은 ${CALL_HOURS_TEXT}에만 보낼 수 있어요.` };
+  if (!safetyOpen(ms)) return { error: `CALL은 출발 시각이 ${CALL_HOURS_TEXT} 안일 때만 보낼 수 있어요.` };
   if (ms < now + (CALL_MIN_LEAD_MIN - 1) * 60_000) return { error: `CALL은 카풀이라 최소 ${CALL_MIN_LEAD_MIN}분 뒤 출발부터 부를 수 있어요.` };
   if (ms > now + CALL_MAX_LEAD_H * 3600_000) return { error: `CALL은 ${CALL_MAX_LEAD_H}시간 안의 출발만 부를 수 있어요. 더 뒤라면 카풀 글을 올려 주세요.` };
   return new Date(Math.round(ms / 60_000) * 60_000);
