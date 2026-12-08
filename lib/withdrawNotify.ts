@@ -14,7 +14,9 @@ export async function findNewWarp(email: string): Promise<NewWarpHit | null> {
   const rows = await sql`select warp_id from legacy_members
     where (email_norm = ${email} or email_h = ${keyedHash(email)}) and src_no like '신워프%'`;
   if (!rows.length) return null;
-  const u = await sql`select member_code from users where email = ${email}`;
+  const u = await sql`select member_code, coalesce(join_source, '') as join_source from users where email = ${email}`;
+  // 가입 화면으로 직접 가입한 회원(join_source 있음)은 모두의카풀만 가입한 것으로 보고 일반 탈퇴 문구(2026-12-08 사용자 지시)
+  if (u.length && String(u[0].join_source ?? "") !== "") return null;
   return { email, warpIds: rows.map((r) => String(r.warp_id)), memberCode: u.length ? String(u[0].member_code ?? "") : "" };
 }
 
