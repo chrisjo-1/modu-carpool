@@ -9,7 +9,7 @@ import AdminMail from "@/components/admin/Mail";
 import AdminSend from "@/components/admin/Send";
 import AdminSubway from "@/components/admin/Subway";
 import Funnel from "@/components/admin/Funnel";
-import { JOIN_SOURCES } from "@/lib/types";
+import { CONTACT_TYPES, JOIN_SOURCES } from "@/lib/types";
 
 /** 마지막 접속을 '방금·n분 전·n시간 전'으로 */
 const lastSeenText = (ms: number) => {
@@ -54,10 +54,34 @@ const AdminWarpSync = dynamic(() => import("@/components/admin/WarpSync"), { ssr
 const NotifyModal = dynamic(() => import("@/components/admin/NotifyModal"), { ssr: false });
 const AdminCounsel = dynamic(() => import("@/components/admin/Counsel"), { ssr: false });
 
+/** 관리자 회원 상세의 비상연락망: 종류·아이디, 복사, 가능한 종류는 바로 열기. 전화번호 모양은 보여 주지 않는다(전화는 정기 매칭·앱 안 관리자 창에서만). */
+function EmergencyContact({ type, value, open }: { type: string; value: string; open: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const v = (value || "").trim();
+  if (!v) return <span>없음</span>;
+  const label = CONTACT_TYPES.find(([k]) => k === type)?.[1] || type || "연락처";
+  const digits = v.replace(/\D/g, "");
+  if ((digits.length >= 9 && /^[\d\s()+.-]+$/.test(v)) || /01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/.test(v)) return <span>{label} · 전화번호 모양이라 여기서는 가려요 (정기 매칭 [번호 보기])</span>;
+  const id = v.replace(/^@/, "");
+  const href = /^https:\/\//.test(v) ? v : type === "telegram" && /^[A-Za-z0-9_]{4,}$/.test(id) ? `https://t.me/${id}` : "";
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(v); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* 복사 실패는 무시 */ }
+  };
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>{label}</span>
+      <b className="select-all">{v}</b>
+      <button type="button" onClick={copy} className="rounded-lg border border-line bg-white px-2 py-0.5 text-xs font-semibold text-sub">{copied ? "복사됨" : "복사"}</button>
+      {href && <a href={href} target="_blank" rel="noreferrer" className="rounded-lg bg-brand px-2 py-0.5 text-xs font-semibold text-white">열기</a>}
+      <span className={`text-xs ${open ? "text-sub" : "text-warn"}`}>{open ? "답이 늦으면 공개 동의" : "공개 동의 안 함 · 관리자만 확인"}</span>
+    </span>
+  );
+}
+
 type PostRow = { id: string; origin: string; dest: string; depart_at: number; role: string; kind: string; cost: string; price: number; regular: boolean; days: string; time_go: string; status: string; note: string; email: string; name: string; blocked: boolean; test: boolean };
 type UserRow = {
   id: string; email: string; name: string; member_code: string; blocked: boolean; test: boolean; credits: number; created_at: number; lastSeen: number | null; lastPost: number | null; posts: number; tier: string; tier_set: string; legacy_stars: number; legacy_reviews: number; legacy_rides: number; is_warp: boolean; is_new_warp: boolean;
-  bio: string; contact: string; contact_type: string; gender: string; role_pref: string; occupation?: string; school?: string; school_campus?: string; join_source: string; car_no: string; car_v: number; photo: string; carPhoto: string;
+  bio: string; contact: string; contact_type: string; contact_open?: boolean; gender: string; role_pref: string; occupation?: string; school?: string; school_campus?: string; join_source: string; car_no: string; car_v: number; photo: string; carPhoto: string;
   interests: string[] | null; driver_posts: number; rider_posts: number;
   withdrawn: boolean; pw_reset_required: boolean;
   commute_kind: string; commute_origin: string; commute_dest: string; commute_time: string; commute_price: number;
@@ -429,7 +453,7 @@ export default function Admin() {
                   <dt className="text-sub">성별</dt><dd>{GENDER_LABEL[member.gender] ?? "미입력"}</dd>
                   <dt className="text-sub">하는 일</dt><dd>{OCCUPATION_LABEL[member.occupation ?? ""] ?? "미입력"}{member.school ? ` · ${member.school}${member.school_campus ? ` ${member.school_campus}` : ""}` : ""}</dd>
                   <dt className="text-sub">차량번호</dt><dd>{member.car_no || "미등록"}</dd>
-                  <dt className="text-sub">연락처</dt><dd>{member.contact ? `${member.contact_type || ""} ${member.contact}`.trim() : "없음"}</dd>
+                  <dt className="text-sub">비상연락망</dt><dd className="break-words"><EmergencyContact type={member.contact_type} value={member.contact} open={member.contact_open !== false} /></dd>
                   <dt className="text-sub">소개</dt><dd className="break-words">{member.bio || "없음"}</dd>
                   <dt className="text-sub">관심사</dt><dd>{member.interests?.length ? member.interests.join(", ") : "미선택"}</dd>
                 </dl>

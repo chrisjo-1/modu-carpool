@@ -117,6 +117,8 @@ Next.js 15 App Router + Neon Postgres + Vercel. 브랜치 `v2-nextjs`가 운영(
   마케팅 시스템(관리자 '마케팅' 탭·`/guide` 가이드 글·채널 배포본, 메일 매일 자동 이어 보내기)은 `marketing-system` 브랜치에 보관(운영 미반영).
 - `lib/i18n.ts`: 한국어 키 사전(번역 문구는 `lib/i18nDict.ts`). **번역 문구는 지금 넣지 않는다.** 국내 유저가 우선이라 서비스가 완성된 뒤 한꺼번에 추가한다. 화면 문구는 `t("한국어")`로만 감싸 둔다.
 
+- **관리자 회원 상세 비상연락망**(2026-12-08 사용자 지시 '관리자가 해당 이용자에게 비상연락망으로 연락할 수 있게'): `app/admin/page.tsx` `EmergencyContact` — 회원 상세 '연락처' 줄을 '비상연락망'으로: 종류·아이디(드래그 선택 쉽게)·[복사]·텔레그램/https 주소는 [열기]·회원의 공개 동의(`users.contact_open`, `/api/admin` 회원 목록에 포함) 표시. 전화번호 모양은 가리고 정기 매칭 [번호 보기]로 안내. 카카오·LINE·WeChat·WhatsApp 아이디는 앱 링크가 없어 복사해서 해당 앱에서 연락.
+
 ## 메일
 - **모든 메일에 서비스 주소와 "모두의카풀 바로가기" 버튼이 반드시 들어간다.** `lib/mail.ts`의 `deliverWithStatus`가 발송 직전에 `ensureSiteLink`로 빠진 메일에 붙인다.
   공지 메일(`lib/campaign.ts` `renderHtml`)은 카드 안 맨 아래에 넣고(`siteLinkBlock`, 표시 `<!--site-link-->`), 이미 파란 행동 버튼이 있는 메일은 테두리 버튼으로 붙인다. 텍스트 버전에도 주소를 넣는다.
