@@ -246,7 +246,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     if (tid) setIncomingTaxiId(tid);
   }, []);
   // 목록은 12개씩 나눠 보여 준다. 필터가 바뀌면 처음 12개로 돌아간다.
-  const PAGE = 12;
+  const PAGE = 20;
   const [shown, setShown] = useState(PAGE);
 
   const pickSort = (s: "soon" | "new" | "near") => {
