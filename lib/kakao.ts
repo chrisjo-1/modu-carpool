@@ -89,7 +89,7 @@ export async function setJob(j: KakaoJob | null) {
 export const render = (body: string, vars: Record<string, string>) => body.replace(/#\{([^}]+)\}/g, (m, k) => vars[k] ?? m);
 
 /** 솔라피 인증 머리말: HMAC-SHA256(secret, date + salt) */
-function authHeader(key: string, secret: string) {
+export function authHeader(key: string, secret: string) {
   const date = new Date().toISOString();
   const salt = randomBytes(16).toString("hex");
   const signature = createHmac("sha256", secret).update(date + salt).digest("hex");
