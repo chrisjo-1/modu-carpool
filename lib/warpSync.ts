@@ -1,5 +1,5 @@
 import { randomBytes } from "crypto";
-import { reviveRejoined } from "./legacy";
+import { ensurePendingAccount, reconcilePendingAccounts, reviveRejoined } from "./legacy";
 import { campaignQuietNow, warpPostedMail } from "./mail";
 import { getKeywords, type Keywords } from "./keywords";
 import { db } from "./server";
@@ -9,7 +9,9 @@ import { geocodeAddress, shortPlace } from "./warpPool";
 /**
  * 워프동기화 자동 처리(2026-11-04 사용자 지시: "워프 글을 모두의카풀로 유도").
  * status = 'go'인 글을 하나씩:
- *   1) 고유번호가 명단(legacy_members)에 없거나 이메일이 없으면 → 대기(queued). 명단이 올라와 이메일이 생기면 다음 실행 때 이어서 처리, 30일 지나면 지움.
+ *   1) 고유번호가 명단(legacy_members)에 없거나 이메일이 없어도 글은 먼저 올린다(2026-12-09 사용자 지시: 가입 안 한 글도 일단 모두 등록, 회원정보를 올리면 매칭).
+ *      이때 고유번호로 '명단 대기 임시 계정'(lib/legacy.ts ensurePendingAccount, 가짜 메일 주소)을 만들어 글을 달고, 명단이 올라오면 reconcilePendingAccounts가 실제 회원에 잇는다.
+ *      임시 계정 글은 메일을 보내지 않고(실제 메일이 생긴 뒤 보냄) 관리자 목록에 '등록 · 명단 대기'로 보인다.
  *   2) 있으면 계정 확인(없으면 신워프 명단과 같은 방식으로 만듦) → 주소 위치 찾기 → 1회 카풀 글 등록(posted).
  *      시간경과 글은 출발 시각이 지나 '종료', 완료 글은 마감으로 흐리게 보인다. 등록 시각은 워프 등록 시각을 그대로 쓴다.
  *   3) 밤 9시~아침 8시가 아니면 본인에게 "모두의카풀에 올려 두었어요" 메일(mailed). 한 사람에게 한 번에 한 통.
@@ -20,13 +22,11 @@ export async function runWarpSync(budgetMs = 25_000) {
   kwCacheRun = null;
   const t0 = Date.now();
   const out = { posted: 0, queued: 0, mailed: 0, skipped: 0 };
-  await sql`delete from warp_sync_items where stage = 'queued' and queued_at < now() - interval '30 days'`;
+  // 명단이 올라와 메일이 생긴 임시 계정은 먼저 실제 회원에 잇는다
+  await reconcilePendingAccounts().catch((e) => console.error("[reconcile-pending]", e));
 
-  // 대기(계정 없음) 글은 6시간에 한 번만 다시 확인한다.
-  // 단 그 사이 명단에 고유번호·이메일이 올라왔으면 바로 다시 처리한다(2026-11-14: 글을 먼저 붙여넣고 9분 뒤 명단을 올려 6시간 기다리던 문제).
-  const items = await sql`select * from warp_sync_items w where status = 'go' and post_id is null
-      and (stage = '' or (stage = 'queued' and (updated_at < now() - interval '6 hours'
-        or exists (select 1 from legacy_members l where upper(l.warp_id) = upper(w.warp_id) and coalesce(l.email_norm, '') <> ''))))
+  // 예전에 '대기'로 남긴 글(stage queued)도 이제 임시 계정으로 바로 올린다.
+  const items = await sql`select * from warp_sync_items w where status = 'go' and post_id is null and stage in ('', 'queued')
     order by (stage = 'queued'), updated_at limit 4`;
   for (const it of items) {
     if (Date.now() - t0 > budgetMs * 0.6) break;
@@ -45,10 +45,22 @@ export async function runWarpSync(budgetMs = 25_000) {
       out.skipped += 1;
       continue;
     }
+    let pendingAcc = false;
     if (!user && !email) {
-      await sql`update warp_sync_items set stage = 'queued', queued_at = coalesce(queued_at, now()), note = '명단에 고유번호·이메일 없음', updated_at = now() where id = ${id}`;
-      out.queued += 1;
-      continue;
+      // 명단에 없거나 메일이 없는 회원: 임시 계정으로 먼저 올린다(명단이 올라오면 reconcilePendingAccounts가 실제 회원에 이음)
+      const pa = await ensurePendingAccount(warpId, String(acc[0]?.nickname || acc[0]?.name || ""));
+      user = pa ?? undefined;
+      if (!user) {
+        await sql`update warp_sync_items set stage = 'skip', note = '고유번호 형식이 올바르지 않음', updated_at = now() where id = ${id}`;
+        out.skipped += 1;
+        continue;
+      }
+      if (user.withdrawn_at || user.blocked) {
+        await sql`update warp_sync_items set stage = 'skip', note = '탈퇴·정지 회원', updated_at = now() where id = ${id}`;
+        out.skipped += 1;
+        continue;
+      }
+      pendingAcc = !!pa?.pending;
     }
     if (!user) {
       const ins = await sql`insert into users (email, pw, name, contact, contact_type, member_code, pw_reset_required, email_verified)
@@ -93,7 +105,7 @@ export async function runWarpSync(budgetMs = 25_000) {
             or id in (select post_id from warp_pools where upper(warp_id) = ${warpId} and post_id is not null)) limit 1`
       : await sql`select id from posts where source = 'warp' and warp_code = ${warpId} and depart_at = ${departAt.toISOString()} limit 1`;
     if (dup.length) {
-      await sql`update warp_sync_items set stage = 'posted', post_id = ${dup[0].id}, user_id = ${userId}, updated_at = now() where id = ${id}`;
+      await sql`update warp_sync_items set stage = 'posted', post_id = ${dup[0].id}, user_id = ${userId}, note = ${pendingAcc ? PENDING_NOTE : ""}, updated_at = now() where id = ${id}`;
       out.posted += 1;
       continue;
     }
@@ -113,15 +125,15 @@ export async function runWarpSync(budgetMs = 25_000) {
     // 정기카풀이면 '정기 매칭' 목록의 같은 회원 행에도 올린 글을 이어 둔다(관리자가 다시 올려 중복되지 않게)
     if (regular) await sql`update warp_pools set post_id = ${post[0].id} where upper(warp_id) = ${warpId} and post_id is null`;
     await sql`update warp_sync_items set stage = 'posted', post_id = ${post[0].id}, user_id = ${userId},
-      note = ${h ? "" : "출발 위치를 못 찾음(글 이름으로 나중에 채움)"}, updated_at = now() where id = ${id}`;
+      note = ${pendingAcc ? PENDING_NOTE : h ? "" : "출발 위치를 못 찾음(글 이름으로 나중에 채움)"}, updated_at = now() where id = ${id}`;
     out.posted += 1;
   }
 
   // 메일: 밤에는 보내지 않고 아침에 이어서. 한 사람에게 한 통(그 사람 글을 모두 담아).
   if (!campaignQuietNow()) {
     const due = await sql`select s.id, s.user_id, p.origin, p.dest, p.regular, (p.status = 'closed' or (not p.regular and p.depart_at <= now())) as over
-      from warp_sync_items s join posts p on p.id = s.post_id
-      where s.stage = 'posted' and s.mailed_at is null and s.user_id is not null order by s.user_id limit 30`;
+      from warp_sync_items s join posts p on p.id = s.post_id join users mu on mu.id = s.user_id
+      where s.stage = 'posted' and s.mailed_at is null and s.user_id is not null and mu.email not like '%@pending.moducarpool.invalid' order by s.user_id limit 30`;
     const byUser = new Map<string, { ids: string[]; routes: { route: string; over: boolean }[] }>();
     for (const r of due) {
       const k = String(r.user_id);
@@ -141,6 +153,7 @@ export async function runWarpSync(budgetMs = 25_000) {
   return out;
 }
 
+const PENDING_NOTE = "회원 명단 대기 · 명단이 올라오면 회원에 연결돼요";
 const norm = (x: string) => x.replace(/\s+/g, "").toLowerCase();
 let kwCacheRun: Keywords | null = null;
 async function kwOnce() {
@@ -164,11 +177,14 @@ export async function maybeRunWarpSync() {
   if (Date.now() - lastTry < 60_000) return;
   lastTry = Date.now();
   const sql = db();
-  // 대기 글은 6시간이 지났거나, 그 사이 명단에 고유번호·이메일이 올라왔으면 바로(runWarpSync와 같은 조건 — 2026-11-22: 명단을 올렸는데 6시간 동안 '명단 없음'으로 남던 문제)
+  // 처리할 글(확인 전·예전 대기)이 있거나, 메일 보낼 글이 있거나, 명단에 메일이 올라온 임시 계정이 있을 때만(runWarpSync와 같은 조건)
   const work = await sql`select 1 from warp_sync_items w where status = 'go'
-    and (stage = '' or (stage = 'queued' and (updated_at < now() - interval '6 hours'
-      or exists (select 1 from legacy_members l where upper(l.warp_id) = upper(w.warp_id) and coalesce(l.email_norm, '') <> '')))
-      or (stage = 'posted' and mailed_at is null)) limit 1`;
+    and (stage in ('', 'queued')
+      or (stage = 'posted' and mailed_at is null and exists (select 1 from users mu where mu.id = w.user_id and mu.email not like '%@pending.moducarpool.invalid')))
+    union all
+    select 1 from users u where u.email like '%@pending.moducarpool.invalid' and u.withdrawn_at is null
+      and exists (select 1 from legacy_members l where upper(l.warp_id) = upper(u.member_code) and not coalesce(l.withdrawn, false) and coalesce(l.email_norm, '') <> '')
+    limit 1`;
   if (!work.length) return;
   const claim = await sql`insert into settings (key, value) values ('warp_sync_at', ${String(Date.now())})
     on conflict (key) do update set value = excluded.value

@@ -41,6 +41,7 @@ export async function suppress(email: string, reason: string) {
 /** 광고성 메일을 보내면 안 되는 이유(발송 제외 주소, 정지·테스트·탈퇴 회원). 보내도 되면 빈 문자열. */
 export async function suppressedNow(email: string): Promise<string> {
   const e = email.trim().toLowerCase();
+  if (e.endsWith("@pending.moducarpool.invalid")) return "명단 대기 임시 주소";
   await ensureSchema();
   const s = await db()`select 1 from mail_suppressions where email = ${e}`;
   if (s.length) return "발송 제외 주소(수신거부·반송·스팸 신고)";
@@ -75,5 +76,6 @@ export async function suppressedMany(emails: string[]): Promise<Map<string, stri
   }
   for (const r of u) out.set(String(r.email), "정지·테스트·탈퇴 회원");
   for (const r of s) out.set(String(r.email), "발송 제외 주소(수신거부·반송·스팸 신고)");
+  for (const e of list) if (e.endsWith("@pending.moducarpool.invalid")) out.set(e, "명단 대기 임시 주소");
   return out;
 }

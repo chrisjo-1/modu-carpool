@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { publishQueuedWarp } from "@/lib/warpPool";
 import { randomBytes } from "node:crypto";
-import { keyedHash, maskEmail, maskPhone, normEmail, normPhone, runMatch } from "@/lib/legacy";
+import { keyedHash, maskEmail, maskPhone, normEmail, normPhone, reconcilePendingAccounts, runMatch } from "@/lib/legacy";
 import { body, clientIp, db, ensureSchema, fail, hasDb, isAdmin, json } from "@/lib/server";
 import { performWithdraw } from "@/lib/withdraw";
 
@@ -132,9 +132,10 @@ export async function POST(req: Request) {
     await ensureSchema();
     const sql = db();
     if (b.action === "match") {
+      const pending = await reconcilePendingAccounts(1000).catch(() => ({ upgraded: 0, merged: 0 }));
       const m = await runMatch();
       after(() => { publishQueuedWarp().catch((e) => console.error("[warp-queue]", e)); });
-      return json({ ok: true, ...m, oldDupRemoved: await dropOldWarpDuplicates() });
+      return json({ ok: true, ...m, pendingLinked: pending.upgraded + pending.merged, oldDupRemoved: await dropOldWarpDuplicates() });
     }
     if (b.action !== "import" || !Array.isArray(b.rows) || b.rows.length === 0 || b.rows.length > 1000)
       return json({ error: "잘못된 요청입니다." }, 400);
@@ -190,6 +191,8 @@ export async function POST(req: Request) {
           marketing = excluded.marketing, promo = excluded.promo,
           memo = case when excluded.memo <> '' then excluded.memo else legacy_members.memo end, imported_at = now()`;
     }
+    // 명단 올리기 전에 먼저 올라가 있던 워프동기화 글(임시 계정)을 실제 회원에 잇는다 — 계정 자동 생성보다 먼저(같은 고유코드 충돌 방지)
+    const pending = await reconcilePendingAccounts(1000).catch(() => ({ upgraded: 0, merged: 0 }));
     let created = 0;
     if (b.source === "신워프" && cols.id.length) {
       // 신워프(현 워프 플랫폼 가입자) 명단은 이메일이 있는 회원에게 계정을 만든다.
@@ -228,7 +231,7 @@ export async function POST(req: Request) {
     }
     const oldDupRemoved = await dropOldWarpDuplicates();
     after(() => { publishQueuedWarp().catch((e) => console.error("[warp-queue]", e)); });
-      return json({ ok: true, saved: cols.id.length, skipped, created, withdrawnAccounts, oldDupRemoved });
+      return json({ ok: true, saved: cols.id.length, skipped, created, withdrawnAccounts, oldDupRemoved, pendingLinked: pending.upgraded + pending.merged });
   } catch (e) {
     return fail(e);
   }

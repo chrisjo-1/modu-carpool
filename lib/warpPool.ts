@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { nextOccurrence } from "./time";
 import { kakaoAddress, kakaoOn, osmAddress, photonAddress } from "./placeSearch";
+import { ensurePendingAccount } from "./legacy";
 import { db } from "./server";
 import { km, routeMatch, detourOf } from "./match";
 
@@ -553,7 +554,7 @@ export async function publishWarpPools(codes: string[], cost: "free" | "fixed", 
   for (const w of rows) {
     const code = String(w.code);
     const why = w.post_id ? "이미 올림"
-      : !w.matched_user && !w.email_norm ? "이메일 없음(계정을 만들 수 없음)"
+      : !w.matched_user && !String(w.email_norm ?? "").trim() && !String(w.warp_id ?? "").trim() ? "이메일·고유번호 없음(계정을 만들 수 없음)"
       : w.withdrawn_at || w.blocked ? "탈퇴·정지 회원"
       : !w.active ? "워프에서 미사용"
       : !String(w.work) ? "목적지(회사) 주소 없음"
@@ -561,12 +562,22 @@ export async function publishWarpPools(codes: string[], cost: "free" | "fixed", 
       : w.home_lat == null || w.work_lat == null ? "위치를 아직 못 찾음" : "";
     if (why) {
       // 이메일이 없는 최근 가입자 등 계정을 아직 못 만드는 글은 대기열에 둔다(30일 보관). 명단 업로드 때 다시 시도한다.
-      if (why.startsWith("이메일 없음")) await sql`update warp_pools set wait_since = coalesce(wait_since, now()) where code = ${code}`;
+      if (why.startsWith("이메일·고유번호 없음")) await sql`update warp_pools set wait_since = coalesce(wait_since, now()) where code = ${code}`;
       out.skipped.push({ code, why });
       continue;
     }
     // 계정이 없으면 고유코드 고객에게 만든다(신워프 명단과 같은 방식: 비밀번호는 아무도 모르는 값, 회원이 비밀번호 찾기로 정함)
     let userId = w.matched_user ? String(w.matched_user) : "";
+    if (!userId && !String(w.email_norm ?? "").trim()) {
+      // 명단에 메일이 없어도 고유번호가 있으면 '명단 대기 임시 계정'으로 먼저 올린다(2026-12-09 사용자 지시). 명단이 올라오면 reconcilePendingAccounts가 실제 회원에 이음
+      const pa = await ensurePendingAccount(String(w.warp_id), String(w.nickname || w.warp_name || ""));
+      if (!pa || pa.withdrawn_at || pa.blocked) {
+        out.skipped.push({ code, why: pa ? "기존 계정이 탈퇴·정지 상태" : "고유번호 형식이 올바르지 않음" });
+        continue;
+      }
+      userId = pa.id;
+      out.accounts += 1;
+    }
     if (!userId) {
       const email = String(w.email_norm).trim().toLowerCase();
       const ins = await sql`insert into users (email, pw, name, contact, contact_type, member_code, pw_reset_required, email_verified)

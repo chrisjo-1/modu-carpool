@@ -127,6 +127,8 @@ type Prepared = { held: Status } | { payload: { from: string; to: string[]; subj
 
 /** 정책 확인(광고성)과 본문 꾸미기. 차단은 여기서 이력을 남기고, 보류는 이력 없이 돌려준다. */
 async function prepare(m: Mail, pre?: Map<string, string>): Promise<Prepared> {
+  // 명단 대기 임시 계정의 가짜 주소(lib/legacy.ts PENDING_EMAIL_DOMAIN)로는 어떤 메일도 보내지 않는다(이력도 남기지 않음)
+  if (/@pending\.moducarpool\.invalid$/i.test(m.to.trim())) return { held: "blocked" };
   // 대량·자동 발송(캠페인)은 '안내' 메일이어도 수신거부·탈퇴(가입 계정·구 워프)·정지·테스트 주소에는 보내지 않는다.
   // (비밀번호 재설정·인증·탈퇴 확인 같은 1:1 메일은 본인이 요청한 것이라 그대로 보낸다)
   if (m.campaignId && !m.testOnly && m.category !== "marketing") {

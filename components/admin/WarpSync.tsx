@@ -12,6 +12,7 @@ const TONE: Record<string, string> = {
   "등록 · 메일 보냄": "bg-mintSoft text-mint",
   "등록 · 메일 대기": "bg-accentSoft text-accent",
   "등록 · 메일 못 보냄": "bg-warnSoft text-warn",
+  "등록 · 명단 대기(가입 전)": "bg-bg text-sub",
   "대기(명단에 없음)": "bg-bg text-sub",
   "처리 중": "bg-accentSoft text-accent",
   "계정 있음": "bg-mintSoft text-mint",
@@ -29,7 +30,7 @@ const when = (iso: string) => {
 
 /**
  * 관리자 '워프동기화' 탭(2026-11-04 사용자 지시): 화면에서 확인한 워프 1회 카풀 글을 모아 두는 곳.
- * [목록에 추가]를 누르면 서버가 계정 확인 → 명단에 없으면 대기, 있으면 카풀 등록 → 본인에게 메일(밤 9시~아침 8시는 아침에).
+ * [목록에 추가]를 누르면 서버가 계정 확인 → 명단에 없어도 임시 계정으로 바로 카풀 등록(명단을 올리면 회원에 연결) → 본인에게 메일(밤 9시~아침 8시는 아침에).
  * 시간경과·완료 글도 올리고 화면에서는 흐리게 '종료'·'마감'으로 보인다.
  */
 export default function WarpSync() {
@@ -110,7 +111,7 @@ export default function WarpSync() {
           <h2 className="text-[17px] font-bold">워프동기화</h2>
           <button data-block-id="B460" data-block-name="워프동기화 지금 처리" disabled={busy} onClick={runNow} className="min-h-0 rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold disabled:opacity-50">{busy ? "처리 중…" : "지금 처리"}</button>
         </div>
-        <p className="mt-1 text-sm text-sub">워프 글을 모두의카풀에 대신 올리는 곳이에요. [목록에 추가]를 누르면 고유번호가 명단에 없으면 대기, 있으면 카풀로 등록하고 본인에게 메일을 보내요. 지난 글·완료 글은 흐리게 보여요. 스크린샷 원본은 저장하지 않아요.</p>
+        <p className="mt-1 text-sm text-sub">워프 글을 모두의카풀에 대신 올리는 곳이에요. [목록에 추가]를 누르면 고유번호가 명단에 없어도 먼저 카풀로 등록해요(가입 전이라 '명단 대기'로 보여요). 나중에 회원 명단을 올리면 같은 고유번호의 회원에게 자동으로 연결되고, 그때 본인에게 메일을 보내요. 지난 글·완료 글은 흐리게 보여요. 스크린샷 원본은 저장하지 않아요.</p>
 
         <div className="mt-3">
           <label className="text-sm font-semibold">여러 건 붙여넣기 (한 줄에 한 건)</label>
