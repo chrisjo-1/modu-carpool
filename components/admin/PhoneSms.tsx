@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
+import PhoneNote, { NoteBadge, NoteList, type NoteInfo } from "./PhoneNote";
 
 type Row = {
   warpId: string; group: string; domain: string; tail: string; phone: "ok" | "none" | "invalid" | "blocked"; same: number;
-  state: string; seen: string | null; lastMail: string | null; sms: string | null; channel: string; sentAt: string | null; error: string;
+  state: string; seen: string | null; lastMail: string | null; sms: string | null; channel: string; sentAt: string | null; error: string; note: NoteInfo | null;
 };
 type Group = { group: string; label: string; total: number; phone: number; sent: number; excluded: number };
 type Sum = { total: number; phone: number; noPhone: number; sent: number; failed: number; excluded: number; todo: number };
@@ -268,7 +269,9 @@ export default function PhoneSms() {
                     {r.sms === "excluded"
                       ? <button type="button" data-block-id="B559" data-block-name="제외 해제" disabled={!!busy} onClick={() => exclude(r.warpId, false)} className="px-1 text-xs text-sub underline">제외 해제</button>
                       : r.sms !== "sent" && <button type="button" data-block-id="B556" data-block-name="문자 제외" disabled={!!busy} onClick={() => exclude(r.warpId, true)} className="px-1 text-xs text-sub underline">문자 제외</button>}
+                    <PhoneNote warpId={r.warpId} note={r.note} onChanged={() => setReload((v) => v + 1)} />
                   </div>
+                  {r.note && <div className="mt-1"><NoteBadge note={r.note} /></div>}
                   {again?.warpId === r.warpId && (
                     <div className="mt-1.5 space-y-1 rounded-lg bg-warnSoft p-2 text-xs">
                       <p className="font-semibold text-warn">{again.sentAt ? `${day(again.sentAt)}에 ` : ""}이미 보냈어요. 그래도 다시 보낼까요?</p>
@@ -307,6 +310,7 @@ export default function PhoneSms() {
           </div>
         </div>
       )}
+      <NoteList refresh={reload} onChanged={() => setReload((v) => v + 1)} />
     </section>
   );
 }

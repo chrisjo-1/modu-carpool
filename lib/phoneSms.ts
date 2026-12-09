@@ -45,6 +45,7 @@ type Opts = { group?: PhoneGroup | ""; sms?: "no" | "sent" | "excluded" | "faile
 export type PhoneRow = {
   warpId: string; group: PhoneGroup; domain: string; tail: string; phone: "ok" | "none" | "invalid" | "blocked"; same: number;
   state: string; seen: string | null; lastMail: string | null; sms: string | null; channel: string; sentAt: string | null; error: string;
+  note: { reason: "invalid" | "nosend" | "other"; memo: string; blocked: boolean; at: string } | null;
 };
 
 async function targetRows() {
@@ -59,12 +60,14 @@ async function targetRows() {
     select l.warp_id, split_part(coalesce(l.email_norm, ''), '@', 2) as dom, coalesce(l.phone_norm, '') as ph,
            u.id is not null as account, coalesce(u.pw_reset_required, true) as temp, u.last_seen,
            g.last_sent, coalesce(g.opened, false) as opened, (coalesce(g.bounced, false) or sup.email is not null) as bounced,
-           p.status as sms_status, p.channel, p.sent_at, p.error
+           p.status as sms_status, p.channel, p.sent_at, p.error, pn.reason as n_reason, pn.memo as n_memo, pn.blocked as n_blocked, pn.updated_at as n_at
     from legacy_members l
       left join users u on u.id = l.matched_user
       left join g on g.em = l.email_norm
       left join sup on sup.email = l.email_norm
       left join phone_sms p on p.warp_id = l.warp_id
+      left join lateral (select reason, memo, blocked, updated_at from phone_notes n
+        where n.k = regexp_replace(coalesce(l.phone_norm, ''), '\\D', '', 'g') or n.k = 'w:' || upper(l.warp_id) order by blocked desc limit 1) pn on true
     where not coalesce(l.withdrawn, false)
       and coalesce(l.src_no, '') not like '신워프%'
       and g.last_sent is not null
@@ -83,7 +86,7 @@ export async function phoneSmsList(o: Opts) {
   }
   const all: PhoneRow[] = rows.map((x) => {
     const d = digits(x.ph);
-    const phone: PhoneRow["phone"] = !d ? "none" : !VALID.test(d) ? "invalid" : blocked.has(d) ? "blocked" : "ok";
+    const phone: PhoneRow["phone"] = !d ? "none" : !VALID.test(d) ? "invalid" : blocked.has(d) || x.n_blocked ? "blocked" : "ok";
     return {
       warpId: String(x.warp_id),
       group: x.bounced ? "bounce" : x.opened ? "opened" : "unread",
@@ -98,6 +101,7 @@ export async function phoneSmsList(o: Opts) {
       channel: String(x.channel ?? ""),
       sentAt: x.sent_at ? new Date(x.sent_at as string).toISOString() : null,
       error: String(x.error ?? ""),
+      note: x.n_reason ? { reason: x.n_reason as "invalid" | "nosend" | "other", memo: String(x.n_memo ?? ""), blocked: !!x.n_blocked, at: new Date(x.n_at as string).toISOString() } : null,
     };
   });
   const groups = (Object.keys(PHONE_GROUP_LABEL) as PhoneGroup[]).map((g) => {

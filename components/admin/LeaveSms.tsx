@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import PhoneNote, { NoteBadge, NoteList, type NoteInfo } from "./PhoneNote";
 
-type Row = { warpId: string; newWarp: boolean; tail: string; state: string; seen: string | null; area: string; group: string; sentAt: string | null };
+type Row = { warpId: string; newWarp: boolean; tail: string; state: string; seen: string | null; area: string; group: string; sentAt: string | null; note: NoteInfo | null };
 type Count = { group: string; label: string; total: number; sent: number };
 type Data = { counts: Count[]; total: number; page: number; pageSize: number; rows: Row[]; text: string };
 
@@ -151,7 +152,9 @@ export default function LeaveSms() {
                       {busy === r.warpId ? "…" : r.sentAt ? "다시 보내기" : "문자 보내기"}
                     </button>
                     {r.sentAt && <button type="button" data-block-id="B544" data-block-name="보냄 취소" disabled={!!busy} onClick={() => unmark(r.warpId)} className="px-1 text-xs text-sub underline">보냄 취소</button>}
+                    <PhoneNote warpId={r.warpId} note={r.note} onChanged={() => setReload((v) => v + 1)} />
                   </div>
+                  {r.note && <div className="mt-1"><NoteBadge note={r.note} /></div>}
                   {again?.warpId === r.warpId && (
                     <div className="mt-1.5 space-y-1 rounded-lg bg-warnSoft p-2 text-xs">
                       <p className="font-semibold text-warn">{day(again.sentAt)}에 이미 보냈어요. 그래도 다시 보낼까요?</p>
@@ -190,6 +193,7 @@ export default function LeaveSms() {
           </div>
         </div>
       )}
+      <NoteList refresh={reload} onChanged={() => setReload((v) => v + 1)} />
     </section>
   );
 }

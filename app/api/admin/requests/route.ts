@@ -1,6 +1,7 @@
 import { logOps } from "@/lib/opsLog";
 import { blockedPhones, isContactBlocked } from "@/lib/contactBlock";
 import { ensureAccount, makeLink } from "@/lib/kakao";
+import { notesFor } from "@/lib/phoneNotes";
 import { deliver } from "@/lib/mail";
 import { body, clientIp, db, ensureSchema, fail, hasDb, isAdmin, json } from "@/lib/server";
 import { suppressedNow } from "@/lib/unsub";
@@ -44,6 +45,7 @@ export async function GET(req: Request) {
       limit 200`;
     const pendingOwners = [...new Set(rows.filter((r) => r.status === "pending").map((r) => String(r.owner_id)))];
     const extra = new Map<string, { phone: string; warpId: string; push: number; invited: string | null; mailed: string | null }>();
+    const ownerNotes = await notesFor([], pendingOwners);
     if (pendingOwners.length) {
       const ex = await sql`select u.id,
           (select l.phone from legacy_members l where l.matched_user = u.id and coalesce(l.phone, '') <> '' and not coalesce(l.withdrawn, false) order by (l.src_no like '신워프%') desc limit 1) as lphone,
@@ -71,7 +73,7 @@ export async function GET(req: Request) {
             id: String(r.owner_id), code: String(r.owner_code ?? ""), phone: x.phone === "연락 금지" ? "" : x.phone || phoneOf(r.owner_contact), noContact: x.phone === "연락 금지", warpId: x.warpId, push: x.push,
             state: r.owner_blocked ? "정지" : r.owner_withdrawn ? "탈퇴" : r.owner_pw ? "가입 미완료" : "가입 완료",
             lastSeen: r.owner_seen ? new Date(r.owner_seen as string).toISOString() : null, invited: x.invited, mailed: x.mailed,
-            warpPost: r.source === "warp",
+            warpPost: r.source === "warp", note: ownerNotes.get(`u:${r.owner_id}`) ?? null,
           } : null,
         };
       }),

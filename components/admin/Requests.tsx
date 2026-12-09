@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import PhoneNote, { NoteBadge, type NoteInfo } from "./PhoneNote";
 
-type Owner = { id: string; code: string; phone: string; warpId: string; push: number; state: string; lastSeen: string | null; invited: string | null; mailed: string | null; warpPost: boolean };
+type Owner = { id: string; code: string; phone: string; warpId: string; push: number; state: string; lastSeen: string | null; invited: string | null; mailed: string | null; warpPost: boolean; note?: NoteInfo | null; noContact?: boolean };
 type Row = {
   id: string; status: string; message: string; origin: string; dest: string; role: string; regular: boolean; days: string; time_go: string;
   depart_at: number; created_at: number; req_name: string; req_email: string; req_test: boolean; owner_name: string; owner_email: string;
@@ -109,8 +110,10 @@ export default function AdminRequests({ initial = "" }: { initial?: string }) {
                         <b className={r.owner.state === "가입 완료" ? "text-mint" : "text-warn"}>{r.owner.state}</b> · 알림 기기 {r.owner.push} · {ago(r.owner.lastSeen)}{r.owner.warpPost ? " · 워프동기화 글" : ""}
                         {r.owner.mailed ? ` · 메일 ${day(r.owner.mailed)}` : ""}{r.owner.invited ? ` · 링크 ${day(r.owner.invited)}` : ""}
                       </span>
+                      {r.owner.note && <NoteBadge note={r.owner.note} />}
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {r.owner.phone ? <a href={`tel:${r.owner.phone}`} className="rounded-md border border-line px-2 py-1 text-xs font-semibold tabular-nums">{dash(r.owner.phone)}</a> : <span className="text-xs text-sub">전화번호 없음</span>}
+                        {r.owner.phone ? <a href={`tel:${r.owner.phone}`} className="rounded-md border border-line px-2 py-1 text-xs font-semibold tabular-nums">{dash(r.owner.phone)}</a> : <span className="text-xs text-sub">{r.owner.noContact ? "연락 금지·문자 제외" : "전화번호 없음"}</span>}
+                        <PhoneNote warpId={r.owner.warpId} userId={r.owner.warpId ? undefined : r.owner.id} note={r.owner.note} onChanged={() => setReload((v) => v + 1)} />
                         <button type="button" data-block-id="B522" data-block-name="글쓴이 메일" disabled={!!busy} onClick={() => mail([r.id], `m${r.id}`)} className="rounded-md bg-brand px-2 py-1 text-xs font-semibold text-white disabled:opacity-60">{busy === `m${r.id}` ? "…" : "메일"}</button>
                         {r.owner.phone && <button type="button" data-block-id="B523" data-block-name="글쓴이 문자" disabled={!!busy} onClick={() => sms(r)} className="rounded-md border border-brand px-2 py-1 text-xs font-semibold text-brand disabled:opacity-60">{busy === `s${r.id}` ? "…" : "문자"}</button>}
                       </div>

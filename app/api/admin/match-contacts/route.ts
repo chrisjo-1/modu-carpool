@@ -1,5 +1,6 @@
 import { ensureAccount, makeLink } from "@/lib/kakao";
 import { blockedPhones, isContactBlocked } from "@/lib/contactBlock";
+import { notesFor, type PhoneNote } from "@/lib/phoneNotes";
 import { matchesFor } from "@/lib/matchServer";
 import { body, clientIp, currentUserId, db, ensureSchema, fail, isAdminMember, json, photoUrl } from "@/lib/server";
 
@@ -20,7 +21,7 @@ const phoneOf = (v: unknown) => {
 };
 const roleWord = (r: string) => (r === "driver" ? "운전자" : "탑승자");
 
-type Contact = { phone: string; state: string; lastSeen: string | null; push: number; invitedAt: string | null; warpId: string };
+type Contact = { phone: string; state: string; lastSeen: string | null; push: number; invitedAt: string | null; warpId: string; note?: PhoneNote | null };
 
 async function contactsForUsers(ids: string[]): Promise<Map<string, Contact>> {
   const out = new Map<string, Contact>();
@@ -32,6 +33,7 @@ async function contactsForUsers(ids: string[]): Promise<Map<string, Contact>> {
       (select max(k.created_at) from kakao_links k where k.user_id = u.id and k.template_key = 'match-invite') as invited
     from users u where u.id = any(${ids}::uuid[])`;
   const bl = await blockedPhones();
+  const notes = await notesFor([], ids);
   for (const r of rows) {
     const ph = phoneOf(r.lphone) || phoneOf(r.contact);
     const no = bl.has(ph) || bl.has(String(r.lphone ?? "").replace(/\D/g, ""));
@@ -39,7 +41,7 @@ async function contactsForUsers(ids: string[]): Promise<Map<string, Contact>> {
     out.set(String(r.id), {
       phone: no ? "" : ph, state,
       lastSeen: r.last_seen ? new Date(r.last_seen).toISOString() : null, push: Number(r.push) || 0,
-      invitedAt: r.invited ? new Date(r.invited).toISOString() : null, warpId: String(r.wid ?? ""),
+      invitedAt: r.invited ? new Date(r.invited).toISOString() : null, warpId: String(r.wid ?? ""), note: notes.get(`u:${r.id}`) ?? null,
     });
   }
   return out;
@@ -53,13 +55,14 @@ async function contactsForWarp(warpIds: string[]): Promise<Map<string, Contact>>
     from legacy_members l left join users u on u.id = l.matched_user
     where upper(l.warp_id) = any(${warpIds}::text[])`;
   const bl = await blockedPhones();
+  const notes = await notesFor(warpIds, []);
   for (const r of rows) {
     const no = bl.has(String(r.phone ?? "").replace(/\D/g, ""));
     const state = no ? "연락 금지" : r.withdrawn ? "워프 탈퇴" : !r.matched_user ? "계정 없음" : r.pw_reset_required ? "가입 미완료" : "가입 완료";
     out.set(String(r.wid), {
       phone: r.withdrawn || no ? "" : phoneOf(r.phone), state,
       lastSeen: r.last_seen ? new Date(r.last_seen).toISOString() : null, push: 0,
-      invitedAt: r.invited ? new Date(r.invited).toISOString() : null, warpId: String(r.wid),
+      invitedAt: r.invited ? new Date(r.invited).toISOString() : null, warpId: String(r.wid), note: notes.get(`w:${r.wid}`) ?? null,
     });
   }
   return out;

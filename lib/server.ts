@@ -376,6 +376,9 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`create table if not exists leave_sms_sent (
     warp_id text primary key, sent_at timestamptz not null default now(), link_code text not null default '')`;
   // 휴대폰 번호 관리 탭 문자 기록(2026-12-09 사용자 지시): 워프 고유번호마다 한 줄 — sent(보냄)·failed(실패)·excluded(문자 제외). 번호는 저장하지 않는다.
+  await sql`create table if not exists phone_notes (
+    k text primary key, warp_id text not null default '', reason text not null default 'other', memo text not null default '',
+    blocked boolean not null default true, by text not null default '', created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
   await sql`create table if not exists phone_sms (
     warp_id text primary key, status text not null default 'sent', channel text not null default 'app',
     link_code text not null default '', error text not null default '', provider_id text not null default '',

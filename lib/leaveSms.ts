@@ -33,8 +33,10 @@ export async function leaveSmsList(o: Opts) {
   const rows = await db()`
     with t as (
       select l.warp_id, l.src_no like '신워프%' as nw, l.phone_norm, l.matched_user,
-             u.pw_reset_required, u.last_seen, u.id as uid
+             u.pw_reset_required, u.last_seen, u.id as uid, pn.reason as n_reason, pn.memo as n_memo, pn.blocked as n_blocked, pn.updated_at as n_at
       from legacy_members l left join users u on u.id = l.matched_user
+        left join lateral (select reason, memo, blocked, updated_at from phone_notes n
+          where n.k = regexp_replace(coalesce(l.phone_norm, ''), '\\D', '', 'g') or n.k = 'w:' || upper(l.warp_id) order by blocked desc limit 1) pn on true
       where not coalesce(l.withdrawn, false)
         and coalesce(l.phone_norm, '') ~ '^01[0-9]{8,9}$'
         and not (regexp_replace(l.phone_norm, '\\D', '', 'g') = any(${blocked}::text[]))
@@ -53,7 +55,7 @@ export async function leaveSmsList(o: Opts) {
       from a left join leave_sms_sent s on s.warp_id = a.warp_id
     )
     select warp_id, nw, right(phone_norm, 4) as tail, uid is not null as account, coalesce(pw_reset_required, true) as temp, last_seen,
-           split_part(trim(addr), ' ', 1) || ' ' || split_part(trim(addr), ' ', 2) as area, rk, sent_at
+           split_part(trim(addr), ' ', 1) || ' ' || split_part(trim(addr), ' ', 2) as area, rk, sent_at, n_reason, n_memo, n_blocked, n_at
     from r order by rk, nw desc, warp_id`;
   const groupOf = (rk: number): LeaveGroup => (rk <= 3 ? "metro" : rk === 4 ? "unknown" : "other");
   const all = rows.map((x) => ({
@@ -65,6 +67,7 @@ export async function leaveSmsList(o: Opts) {
     area: x.rk === 4 ? "" : String(x.area ?? "").trim(),
     group: groupOf(Number(x.rk)),
     sentAt: x.sent_at ? new Date(x.sent_at as string).toISOString() : null,
+    note: x.n_reason ? { reason: x.n_reason as "invalid" | "nosend" | "other", memo: String(x.n_memo ?? ""), blocked: !!x.n_blocked, at: new Date(x.n_at as string).toISOString() } : null,
   }));
   const counts = (Object.keys(LEAVE_GROUP_LABEL) as LeaveGroup[]).map((g) => {
     const list = all.filter((x) => x.group === g);

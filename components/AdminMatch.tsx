@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import type { Post } from "@/lib/types";
+import PhoneNote, { NoteBadge, type NoteInfo } from "./admin/PhoneNote";
 import { Avatar, Sheet, api, useAdminMember, useLang, when } from "./ui";
 
-type Contact = { phone: string; state: string; lastSeen: string | null; push: number; invitedAt: string | null; warpId: string };
+type Contact = { phone: string; state: string; lastSeen: string | null; push: number; invitedAt: string | null; warpId: string; note?: NoteInfo | null };
 type Owner = Contact & { userId: string; code: string; name: string; role: string; photo: string; warpPost: boolean };
 type Item = Contact & {
   postId: string; userId: string; code: string; warp: boolean; photo: string; role: "driver" | "rider"; regular: boolean;
@@ -51,12 +52,13 @@ export function AdminMatchButton({ post, toast }: { post: Post; toast: (m: strin
         className="min-h-[44px] w-full rounded-2xl border border-dashed border-brand bg-white px-4 py-2.5 text-[14px] font-semibold text-brand disabled:opacity-60">
         {busy ? "불러오는 중…" : "관리자 · 같은 길 회원·연락처 보기"}
       </button>
-      {open && d && <AdminMatchSheet post={post} d={d} toast={toast} onClose={() => setOpen(false)} />}
+      {open && d && <AdminMatchSheet post={post} d={d} toast={toast} onClose={() => setOpen(false)}
+        onChanged={async () => { const r = await api<Data>(`/api/admin/match-contacts?post=${post.id}`); if (r.ok) setD(r.data); }} />}
     </>
   );
 }
 
-function AdminMatchSheet({ post, d, toast, onClose }: { post: Post; d: Data; toast: (m: string) => void; onClose: () => void }) {
+function AdminMatchSheet({ post, d, toast, onClose, onChanged }: { post: Post; d: Data; toast: (m: string) => void; onClose: () => void; onChanged: () => void }) {
   const lang = useLang();
   const [sent, setSent] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<{ key: string; phone: string; text: string } | null>(null);
@@ -102,9 +104,11 @@ function AdminMatchSheet({ post, d, toast, onClose }: { post: Post; d: Data; toa
               className="rounded-lg bg-brand px-3 py-1.5 text-[14px] font-semibold text-white">문자 보내기</button>
           </>
         ) : (
-          <span className="text-[13px] text-sub">전화번호 없음{userId ? " · 앱 알림·채팅으로만 연락" : ""}</span>
+          <span className="text-[13px] text-sub">{c.state === "연락 금지" ? "연락 금지·문자 제외" : "전화번호 없음"}{userId && c.state !== "연락 금지" ? " · 앱 알림·채팅으로만 연락" : ""}</span>
         )}
+        <PhoneNote warpId={c.warpId} userId={c.warpId ? undefined : userId} note={c.note} onChanged={onChanged} />
       </div>
+      {c.note && <NoteBadge note={c.note} />}
       {draft?.key === k && (
         <div data-block-id="C456" className="space-y-2 rounded-xl bg-bg p-3">
           <textarea className="h-32 w-full rounded-lg border border-line bg-white p-2 text-[14px]" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />

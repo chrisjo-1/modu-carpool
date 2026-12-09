@@ -10,16 +10,22 @@ const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 let cache: { at: number; set: Set<string> } | null = null;
 
 export async function blockedPhones(): Promise<Set<string>> {
-  if (cache && Date.now() - cache.at < 60_000) return cache.set;
+  if (cache && Date.now() - cache.at < 20_000) return cache.set;
   const r = await db()`select value from settings where key = 'contact_block_phones'`.catch(() => []);
+  // 관리자가 '메모·제외'로 막은 번호(phone_notes, 번호 칸 k가 숫자인 것)도 같은 막기에 합친다
+  const noted = await db()`select k from phone_notes where blocked and k ~ '^[0-9]+$'`.catch(() => []);
   let list: string[] = [];
   try {
     list = JSON.parse(String(r[0]?.value ?? "[]"));
   } catch {
     list = [];
   }
-  cache = { at: Date.now(), set: new Set(list.map(digits).filter(Boolean)) };
+  cache = { at: Date.now(), set: new Set([...list, ...noted.map((x) => String(x.k))].map(digits).filter(Boolean)) };
   return cache.set;
+}
+
+export function resetBlockCache() {
+  cache = null;
 }
 
 export async function isPhoneBlocked(phone: unknown): Promise<boolean> {
