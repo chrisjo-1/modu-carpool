@@ -88,18 +88,20 @@ function GroupTitle({ children }: { children: React.ReactNode }) {
  * 접는 칸. 제목 줄에 요약을 보여 주고, 누르면 내용을 펼친다. 펼친 칸은 이 기기에 기억한다.
  * 안쪽 부품(경로 알림·CALL 이력·당근함)의 자기 제목은 .fold-body 규칙으로 숨긴다(제목 줄과 겹치지 않게).
  */
-function Fold({ id, title, summary, warn, blockId, children }: { id: string; title: string; summary?: string; warn?: boolean; blockId?: string; children: React.ReactNode }) {
+function Fold({ id, title, summary, warn, blockId, forget, children }: { id: string; title: string; summary?: string; warn?: boolean; blockId?: string; forget?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
+    if (forget) return; // 기억하지 않는 칸은 들어올 때마다 접힌 채로 시작
     try {
       setOpen((JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]") as string[]).includes(id));
     } catch {
       /* 무시 */
     }
-  }, [id]);
+  }, [id, forget]);
   const toggle = () => {
     const next = !open;
     setOpen(next);
+    if (forget) return;
     try {
       const cur = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]") as string[]);
       if (next) cur.add(id);
@@ -516,7 +518,7 @@ export default function Me({
                 </button>
               </div>
             )}
-            <Fold id="mine" blockId="B292" title={t("내가 올린 카풀")} summary={`${shownMine.length.toLocaleString("ko-KR")}${t("건")}`}>
+            <Fold id="mine" forget blockId="B292" title={t("내가 올린 카풀")} summary={`${shownMine.length.toLocaleString("ko-KR")}${t("건")}`}>
               {shownMine.length === 0 ? (
                 <Card className="px-6 py-8 text-center text-sub">{t("아직 올린 글이 없어요.")}</Card>
               ) : (
