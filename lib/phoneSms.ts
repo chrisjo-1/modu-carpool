@@ -14,12 +14,11 @@ import { db } from "./server";
 export type PhoneGroup = "bounce" | "unread" | "opened";
 export const PHONE_GROUP_LABEL: Record<PhoneGroup, string> = { bounce: "메일 반송·못 받음", unread: "메일 받고 안 열어 봄", opened: "메일 열어 봄" };
 
+import { privacyNoticeSms } from "./privacyNotice";
 export const PHONE_SMS_TEXT = `[모두의카풀] 워프(풀럭) 회원님, 워프 후속 플랫폼 모두의카풀입니다.
 
 안내 메일을 확인하지 못하셨을 수 있어 문자로 알려 드려요. 아래 링크로 들어와 비밀번호만 정하시면 워프에서 쓰시던 정보로 바로 이용하실 수 있어요.
-{링크}
-
-※ 개인정보(휴대폰 번호 등) 삭제를 원하시면 moducarpool.com/?leave=1 에서 신청해 주세요. 삭제 동의가 없으면 번호가 남아 이런 안내 문자를 받으실 수 있어요.`;
+{링크}`+privacyNoticeSms();
 
 /** 자동 발송 하루 상한(비용·스팸 신고 방지)과 한 번에 보낼 수 있는 최대 인원 */
 export const PHONE_DAILY_CAP = 300;

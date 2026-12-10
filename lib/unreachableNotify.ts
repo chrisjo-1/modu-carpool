@@ -2,6 +2,8 @@ import { deliver } from "./mail";
 import { blockedPhones } from "./contactBlock";
 import { db } from "./server";
 import { SITE_URL } from "./site";
+import { makeLink } from "./kakao";
+import { privacyNoticeSms } from "./privacyNotice";
 
 /**
  * 답이 늦을 수 있는 카풀 신청을 관리자에게 알린다(2026-11-17 사용자 지시: '워프동기화나 카풀 게시물이 등록됐는데 회원이 가입을 안 했거나
@@ -13,7 +15,7 @@ const adminEmails = () => (process.env.ADMIN_EMAILS ?? "").split(",").map((v) =>
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 const kst = (t: unknown) => (t ? new Date(new Date(t as string).getTime() + 9 * 3600_000).toISOString().slice(0, 16).replace("T", " ") : "없음");
 
-type Person = { id: string; name: string; email: string; code: string; contact: string; ctype: string; phone: string; warpId: string; joined: boolean; devices: number; lastSeen: unknown };
+type Person = { id: string; name: string; email: string; code: string; contact: string; ctype: string; phone: string; rawPhone: string; warpId: string; joined: boolean; devices: number; lastSeen: unknown };
 
 async function person(id: string): Promise<Person | null> {
   const r = (await db()`
@@ -26,9 +28,12 @@ async function person(id: string): Promise<Person | null> {
     where u.id = ${id}`)[0];
   if (!r) return null;
   const bl = await blockedPhones();
+  const looksPhone = (v: string) => /^01[016789]\d{7,8}$/.test(v.replace(/\D/g, ""));
+  const rawPhone = [String(r.phone ?? ""), String(r.contact ?? "")].find((v) => looksPhone(v)) ?? "";
   return {
     id: String(r.id), name: String(r.name ?? ""), email: String(r.email ?? ""), code: String(r.member_code ?? ""),
     contact: String(r.contact ?? ""), ctype: String(r.contact_type ?? ""), phone: bl.has(String(r.phone ?? "").replace(/\D/g, "")) ? "연락 금지" : String(r.phone ?? ""), warpId: String(r.warp_id ?? ""),
+    rawPhone: bl.has(rawPhone.replace(/\D/g, "")) ? "" : rawPhone.replace(/\D/g, ""),
     joined: !r.pw_reset_required, devices: Number(r.devices ?? 0), lastSeen: r.last_seen,
   };
 }
@@ -74,6 +79,21 @@ export async function notifyUnreachableRequest(postId: string, requesterId: stri
   const route = `${post.origin} → ${post.dest}`;
   const link = `${SITE_URL}/post/${post.id}`;
   const ownerRole = post.role === "driver" ? "운전자" : "탑승자";
+  // 글쓴이에게 바로 문자 보내기(관리자 메일 버튼): 14일 링크(가입 미완료면 비번 설정 → 그 글) + 정보성 문구. 연락 금지·휴대폰 없음이면 버튼 없음.
+  let smsHtml = "";
+  let smsPlain = "";
+  if (owner.rawPhone) {
+    const inv = await makeLink(owner.id, owner.warpId, "req-invite", `p:${postId}`).catch(() => "");
+    if (inv) {
+      const smsBody = `[모두의카풀] 안녕하세요, 워프 후속 플랫폼 모두의카풀입니다. 회원님이 올리신 카풀(${route})에 함께 가고 싶다는 신청이 왔어요. 아래 링크로 들어와 확인하고 수락해 주세요. \n${inv}${privacyNoticeSms()}`;
+      const href = `sms:${owner.rawPhone}?body=${encodeURIComponent(smsBody)}`;
+      smsHtml = `<div style="margin:16px 0 0;padding:12px;border-radius:10px;background:#F1F5F9">
+        <a href="${href}" style="display:block;text-align:center;padding:13px 10px;border-radius:10px;background:#00754A;color:#fff;font-size:15px;font-weight:700;text-decoration:none">글쓴이에게 문자 보내기</a>
+        <p style="margin:8px 0 0;font-size:12px;color:#64748b">누르면 문자 앱에 글쓴이 번호와 문구가 채워져요(밤 9시~아침 8시는 피해 주세요). 버튼이 안 열리면 아래 문구를 복사해 보내세요.</p>
+        <p style="margin:6px 0 0;font-size:12px;white-space:pre-wrap;color:#334155">${esc(smsBody)}</p></div>`;
+      smsPlain = `\n\n[글쓴이에게 보낼 문자 · ${owner.rawPhone}]\n${smsBody}`;
+    }
+  }
   const subject = `[모두의카풀 관리자] 답이 늦을 수 있는 카풀 신청 · ${owner.code || owner.name} ← ${req.code || req.name}`;
   const html = `<div style="font-family:sans-serif;color:#0f172a;max-width:600px">
     <h2 style="font-size:17px;margin:0 0 6px">글쓴이가 신청에 답하기 어려울 수 있어요</h2>
@@ -85,11 +105,12 @@ export async function notifyUnreachableRequest(postId: string, requesterId: stri
       <tr><td style="color:#64748b">금액</td><td>${esc(price)}</td></tr>
       <tr><td style="color:#64748b">글 보기</td><td><a href="${link}">${link}</a></td></tr>
     </table>
+    ${smsHtml}
     ${table(`글쓴이 (${ownerRole})`, owner)}
     ${table("신청한 회원", req)}
     ${message ? `<p style="margin:10px 0 0;font-size:13px"><span style="color:#64748b">신청 메시지</span><br>${esc(message)}</p>` : ""}
     <p style="margin-top:16px;font-size:12px;color:#64748b">관리자에게만 가는 메일이에요. 연락처는 연결 안내에만 쓰고 전달하지 마세요. 같은 글·같은 신청자는 한 번만 알려요.</p></div>`;
-  const textBody = `글쓴이가 신청에 답하기 어려울 수 있어요\n이유: ${why.join(" · ")}\n\n글: ${route}${post.source === "warp" ? " (워프에서 옮긴 글)" : ""}\n일시: ${when}\n금액: ${price}\n${link}\n\n${lines(`글쓴이 (${ownerRole})`, owner)}\n\n${lines("신청한 회원", req)}${message ? `\n\n신청 메시지: ${message}` : ""}`;
+  const textBody = `글쓴이가 신청에 답하기 어려울 수 있어요\n이유: ${why.join(" · ")}\n\n글: ${route}${post.source === "warp" ? " (워프에서 옮긴 글)" : ""}\n일시: ${when}\n금액: ${price}\n${link}\n\n${lines(`글쓴이 (${ownerRole})`, owner)}\n\n${lines("신청한 회원", req)}${message ? `\n\n신청 메시지: ${message}` : ""}${smsPlain}`;
   for (const addr of to) {
     await deliver({ kind: "unreachable-request-admin", category: "transactional", to: addr, subject, html, text: textBody }).catch(() => false);
   }

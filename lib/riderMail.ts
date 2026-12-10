@@ -4,6 +4,7 @@ import { deliver } from "./mail";
 import { SKIP_DOMAINS } from "./mailFilter";
 import { db } from "./server";
 import { SITE_URL } from "./site";
+import { PRIVACY_NOTICE, privacyNoticeHtml } from "./privacyNotice";
 import { suppressedNow, unsubUrl } from "./unsub";
 
 /**
@@ -60,8 +61,9 @@ ${row("희망 비용", esc(fare))}
 · 워프 크레딧은 이관 신청 후 옮겨 드려요.<br>
 · 가입하시면 같은 길 탑승자가 올 때마다 앱 알림으로 먼저 알려 드려요.</div>
 <p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#8B95A1">버튼 링크는 14일 동안 쓸 수 있어요. 이런 안내를 그만 받으시려면 <a href="${unsubUrl(o.to)}" style="color:#8B95A1">수신거부</a>, 개인정보 삭제·탈퇴는 <a href="${SITE_URL}/?leave=1" style="color:#8B95A1">여기</a>에서 신청할 수 있어요.</p>
+${privacyNoticeHtml(`${SITE_URL}/?leave=1`)}
 </div></div>`;
-  const text = `${title}\n\n출발: ${o.origin} (${o.oArea}, 회원님 출발지에서 약 ${o.km}km)\n도착: ${o.dest} (${o.dArea})\n일시: ${o.when}\n희망 비용: ${fare}\n\n같은 길로 출퇴근하신다면 함께 가 보세요. 차량 실비를 나눠 내는 카풀이에요.\n이 카풀 보러 가기: ${o.link}\n\n아직 모두의카풀 비밀번호를 정하지 않으셨어요. 위 링크를 누르고 비밀번호만 정하시면 바로 이 글을 볼 수 있어요.\n수신거부: ${unsubUrl(o.to)}\n개인정보 삭제·탈퇴: ${SITE_URL}/?leave=1`;
+  const text = `${title}\n\n출발: ${o.origin} (${o.oArea}, 회원님 출발지에서 약 ${o.km}km)\n도착: ${o.dest} (${o.dArea})\n일시: ${o.when}\n희망 비용: ${fare}\n\n같은 길로 출퇴근하신다면 함께 가 보세요. 차량 실비를 나눠 내는 카풀이에요.\n이 카풀 보러 가기: ${o.link}\n\n아직 모두의카풀 비밀번호를 정하지 않으셨어요. 위 링크를 누르고 비밀번호만 정하시면 바로 이 글을 볼 수 있어요.\n수신거부: ${unsubUrl(o.to)}\n개인정보 삭제·탈퇴: ${SITE_URL}/?leave=1\n\n${PRIVACY_NOTICE}`;
   return { subject: `[모두의카풀] ${title}`, html, text };
 }
 

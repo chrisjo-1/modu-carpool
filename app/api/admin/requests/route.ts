@@ -1,3 +1,4 @@
+import { PRIVACY_NOTICE, privacyNoticeHtml, privacyNoticeSms } from "@/lib/privacyNotice";
 import { logOps } from "@/lib/opsLog";
 import { blockedPhones, isContactBlocked } from "@/lib/contactBlock";
 import { ensureAccount, makeLink } from "@/lib/kakao";
@@ -105,7 +106,7 @@ async function targetsFor(ids: string[]): Promise<Target[]> {
 }
 
 const smsText = (t: Target, link: string) =>
-  `[모두의카풀] 안녕하세요, 워프 후속 플랫폼 모두의카풀입니다. 회원님이 올리신 카풀(${t.route})에 함께 가고 싶다는 신청이 ${t.count > 1 ? `${t.count}건 ` : ""}왔어요. 아래 링크로 들어와 확인하고 수락해 주세요. \n${link}`;
+  `[모두의카풀] 안녕하세요, 워프 후속 플랫폼 모두의카풀입니다. 회원님이 올리신 카풀(${t.route})에 함께 가고 싶다는 신청이 ${t.count > 1 ? `${t.count}건 ` : ""}왔어요. 아래 링크로 들어와 확인하고 수락해 주세요. \n${link}${privacyNoticeSms()}`;
 
 /**
  * POST {action:'mail', ids:[신청ID…]} : 대기 신청의 글쓴이에게 안내 메일(회원별 14일 링크 /s/코드 → 가입 미완료면 비번 설정 → 그 글).
@@ -152,8 +153,9 @@ export async function POST(req: Request) {
 <p style="margin:0 0 20px;font-size:15px;line-height:1.7;background:#F5F7FA;border-radius:10px;padding:12px 14px"><b>${esc(t.route)}</b></p>
 <a href="${link}" style="display:block;text-align:center;background:#1E3A8A;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px;border-radius:12px">신청 확인하고 수락하기</a>
 <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6B7684">아직 비밀번호를 정하지 않으셨다면 버튼을 누른 뒤 비밀번호만 정하면 바로 그 글이 열려요. 링크는 14일 동안 쓸 수 있어요.</p>
+${privacyNoticeHtml("https://moducarpool.com/?leave=1")}
 </div></div>`;
-      const text = `${title}\n\n회원님이 올리신 카풀(${t.route})에 함께 가고 싶다는 신청이 와서 수락을 기다리고 있어요.\n아래 링크로 들어와 확인하고 수락해 주세요.\n${link}`;
+      const text = `${title}\n\n회원님이 올리신 카풀(${t.route})에 함께 가고 싶다는 신청이 와서 수락을 기다리고 있어요.\n아래 링크로 들어와 확인하고 수락해 주세요.\n${link}\n\n${PRIVACY_NOTICE}`;
       const ok = await deliver({ kind: "req-wait", category: "transactional", to: t.email, userId: t.ownerId, subject: `[모두의카풀] ${title}`, html, text }).catch(() => false);
       if (ok) sent += 1;
       else skipped.push("발송 실패");

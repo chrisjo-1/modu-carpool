@@ -12,6 +12,7 @@ export type LeaveGroup = "metro" | "unknown" | "other";
 export const LEAVE_GROUP_LABEL: Record<LeaveGroup, string> = { metro: "서울·경기·인천", unknown: "지역 모름", other: "그 밖 지역" };
 
 /** 문자 문구 기본값. {링크}가 회원별 링크로 바뀐다. */
+import { PRIVACY_NOTICE } from "./privacyNotice";
 export const LEAVE_SMS_TEXT = `[모두의카풀] 워프(풀럭) 회원님의 휴대폰 번호를 지워 드릴게요.
 
 워프(풀럭) 후속 플랫폼 모두의카풀은 개인정보 최소화 정책에 따라 꼭 필요하지 않은 휴대폰 번호 등을 삭제하려 합니다. 보관 기간(5년) 때문에 회원님의 삭제 동의가 있어야 지울 수 있어요.
@@ -22,7 +23,7 @@ export const LEAVE_SMS_TEXT = `[모두의카풀] 워프(풀럭) 회원님의 휴
 · 계속 이용하며 개인정보만 삭제: 계정·크레딧은 그대로, 번호 등만 삭제
 · 탈퇴: 모든 정보 삭제
 
-동의가 없으면 번호가 남아 있어 이런 안내 문자를 계속 받으실 수 있어요.`;
+※ ${PRIVACY_NOTICE}`;
 
 type Opts = { group?: LeaveGroup | ""; sent?: "no" | "yes" | ""; warp?: "nw" | "ow" | ""; page?: number };
 const PAGE = 50;
