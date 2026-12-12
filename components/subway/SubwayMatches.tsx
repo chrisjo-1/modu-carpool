@@ -387,24 +387,65 @@ function SeatChat({ id }: { id: string }) {
 }
 
 /**
- * 하차 2정거장 전부터 계속 띄우는 안내(시각 추정: 받는 분 탑승 시각 + 역 사이 2분).
- * 지하철 안에서는 위치가 정확하지 않아 시각으로 계산하고, 20초마다 다시 계산한다.
+ * 하차 2정거장 전부터 계속 띄우는 안내. 내주는 분이 오늘 탄 열차를 골라 뒀으면 실제 열차 위치(GET /api/seat/ride?req=, 30초마다)로,
+ * 아니면 시각 추정(받는 분 탑승 시각 + 역 사이 2분, 20초마다 다시 계산)으로 센다.
  */
 function RideBanner({ accepted, myTime, myDays, onChat }: { accepted: Req[]; myTime: string; myDays: string; onChat: (id: string) => void }) {
   const t = useT();
   const [now, setNow] = useState(() => Date.now());
+  // 상대가 탄 열차의 실제 위치로 센 남은 정거장 수(신청 ID별). 없으면 아래 시각 추정을 쓴다.
+  const [live, setLive] = useState<Record<string, number>>({});
   useEffect(() => {
     const h = setInterval(() => setNow(Date.now()), 20_000);
     return () => clearInterval(h);
   }, []);
   const d = new Date(now);
-  if (!myDays.includes(String(d.getDay()))) return null;
+  const dayOk = myDays.includes(String(d.getDay()));
   const nowMin = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 
-  let pick: { r: Req; left: number } | null = null;
+  // 예상 하차 시각 앞뒤 10분 안일 때만 실제 위치를 물어본다(서울시 실시간 호출 수를 아끼려고, 같은 호출은 서버에서 25초 재사용).
+  const near: string[] = [];
+  for (const r of accepted) {
+    const p = r.pair;
+    if (!p || !dayOk) continue;
+    const boardAt = toMin(p.role === "take" ? myTime : r.otherTime);
+    if (boardAt === null) continue;
+    const minutes = boardAt + 2 * p.stops - nowMin;
+    if (minutes <= 10 && minutes >= -4) near.push(r.id);
+  }
+  const nearKey = near.join(",");
+  useEffect(() => {
+    if (!nearKey) return;
+    let alive = true;
+    const ids = nearKey.split(",");
+    const ask = async () => {
+      for (const id of ids) {
+        const r = await api<{ live: boolean; stopsLeft?: number }>(`/api/seat/ride?req=${id}`);
+        if (!alive || !r.ok) continue;
+        const left = r.data.live && typeof r.data.stopsLeft === "number" ? r.data.stopsLeft : -1;
+        setLive((o) => (o[id] === left ? o : { ...o, [id]: left }));
+      }
+    };
+    ask();
+    const h = setInterval(ask, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(h);
+    };
+  }, [nearKey]);
+  if (!dayOk) return null;
+
+  let pick: { r: Req; left: number; stops?: number } | null = null;
   for (const r of accepted) {
     const p = r.pair;
     if (!p) continue;
+    const liveLeft = live[r.id];
+    if (liveLeft !== undefined && liveLeft >= 0) {
+      // 실제 열차 위치: 2정거장 전부터 보여 주고, 이미 도착(0)이면 이번 역
+      if (liveLeft > 2) continue;
+      if (!pick || liveLeft < (pick.stops ?? 99)) pick = { r, left: liveLeft * 2, stops: liveLeft };
+      continue;
+    }
     const boardAt = toMin(p.role === "take" ? myTime : r.otherTime); // 받는 분이 타는 시각
     if (boardAt === null) continue;
     const alightAt = boardAt + 2 * p.stops; // 자리가 나는(주는 분이 내리는) 예상 시각
@@ -415,7 +456,7 @@ function RideBanner({ accepted, myTime, myDays, onChat }: { accepted: Req[]; myT
   if (!pick) return null;
   const { r, left } = pick;
   const p = r.pair as Pair;
-  const stopsLeft = left <= 0.5 ? 0 : Math.min(2, Math.ceil(left / 2));
+  const stopsLeft = pick.stops ?? (left <= 0.5 ? 0 : Math.min(2, Math.ceil(left / 2)));
   const give = p.role === "give";
   const line =
     stopsLeft >= 2
