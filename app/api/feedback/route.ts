@@ -1,4 +1,4 @@
-import { FEEDBACK_CATS, SAFETY_FEEDBACK, SAFETY_RATINGS, WARP_CREDIT_MAX, catLabel } from "@/lib/feedback";
+import { COLLAB_KINDS, FEEDBACK_CATS, SAFETY_FEEDBACK, SAFETY_RATINGS, WARP_CREDIT_MAX, catLabel } from "@/lib/feedback";
 import { alertAdmin } from "@/lib/adminAlert";
 import { body, clientIp, currentUserId, db, ensureSchema, fail, json, text } from "@/lib/server";
 
@@ -56,9 +56,13 @@ export async function POST(req: Request) {
     if (warpEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(warpEmail)) return json({ error: "워프에 가입한 메일 주소를 확인해 주세요." }, 400);
     if (!(warpCredits >= 1 && warpCredits <= WARP_CREDIT_MAX)) return json({ error: "워프에서 보유한 크레딧을 숫자로 적어 주세요." }, 400);
   }
+  // 협업 문의: 세부 구분(제휴·투자·기타)을 내용 앞에 붙인다. 모델 지원은 /api/model-apply 신청서로만 받는다.
+  const collab = category === "collab";
+  const kindLabel = collab ? COLLAB_KINDS.find(([k]) => k === b.sub)?.[1] ?? "기타" : "";
+  if (collab && kindLabel === "모델 지원") return json({ error: "모델 지원은 신청서로 접수해 주세요." }, 400);
   const note = typeof b.body === "string" ? b.body.trim().slice(0, 2000) : "";
-  const msg = credit ? `워프 크레딧 이관 신청 · 고유번호 ${warpCode} · 보유 크레딧 ${warpCredits.toLocaleString("ko-KR")}${note ? `\n${note}` : ""}` : safety ? `[${rating}]${note ? ` ${note.slice(0, 500)}` : ""}` : note;
-  if (!credit && !safety && msg.length < 5) return json({ error: "내용을 5자 이상 적어 주세요." }, 400);
+  const msg = credit ? `워프 크레딧 이관 신청 · 고유번호 ${warpCode} · 보유 크레딧 ${warpCredits.toLocaleString("ko-KR")}${note ? `\n${note}` : ""}` : safety ? `[${rating}]${note ? ` ${note.slice(0, 500)}` : ""}` : collab ? `[${kindLabel}] ${note}` : note;
+  if (!credit && !safety && note.length < 5) return json({ error: "내용을 5자 이상 적어 주세요." }, 400);
   const email = text(b.email, 120).toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "이메일 형식을 확인해 주세요." }, 400);
   const ip = clientIp(req);

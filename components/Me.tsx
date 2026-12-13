@@ -696,7 +696,7 @@ export default function Me({
           </button>
               )}
       <button data-block-id="B062" data-block-name="의견 보내기" className="flex w-full items-center justify-between rounded-2xl bg-white px-5 py-4 text-left shadow-card" onClick={() => { setSettingsOpen(false); setFeedbackOpen(true); }}>
-        <span><b>{t("의견 보내기")}</b><span className="block text-[13px] text-sub">{t("건의, 불편한 점, 아이디어를 들려주세요.")}</span></span>
+        <span><b>{t("의견 보내기")}</b><span className="block text-[13px] text-sub">{t("건의, 협업 문의, 아이디어를 들려주세요.")}</span></span>
         <span className="text-sub">{Icon.arrow()}</span>
       </button>
       <button data-block-id="B063" data-block-name="도움말 · 튜토리얼" className="flex w-full items-center justify-between rounded-2xl bg-white px-5 py-4 text-left shadow-card" onClick={() => { setSettingsOpen(false); setHelpOpen(true); }}>

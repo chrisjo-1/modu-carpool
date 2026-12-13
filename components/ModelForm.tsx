@@ -16,7 +16,7 @@ async function shrink(f: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export default function ModelForm() {
+export default function ModelForm({ embedded }: { embedded?: boolean } = {}) {
   const [f, setF] = useState({ name: "", ageGroup: "20대", contact: "", career: "신인", link: "", intro: "" });
   const [photos, setPhotos] = useState<string[]>([]);
   const [agree, setAgree] = useState(false);
@@ -49,14 +49,14 @@ export default function ModelForm() {
 
   if (done)
     return (
-      <div data-block-id="C481" className="mt-8 rounded-2xl border border-line bg-white px-5 py-8 text-center">
+      <div data-block-id="C481" className={`${embedded ? "mt-2" : "mt-8"} rounded-2xl border border-line bg-white px-5 py-8 text-center`}>
         <p className="text-[18px] font-bold text-ink">지원서가 접수됐어요</p>
         <p className="mt-2 text-sub">서류 확인 후 적어 주신 연락처로 개별 연락드릴게요. 감사합니다.</p>
       </div>
     );
 
   return (
-    <form data-block-id="F466" onSubmit={submit} className="mt-8 space-y-4">
+    <form data-block-id="F466" onSubmit={submit} className={`${embedded ? "mt-2" : "mt-8"} space-y-4`}>
       <h2 className="text-[20px] font-bold text-ink">지원서 작성</h2>
       <label className="block space-y-1"><span className="text-[14px] font-semibold">이름(활동명) *</span>
         <input className={field} value={f.name} maxLength={40} onChange={(e) => set("name", e.target.value)} required /></label>

@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import { FEEDBACK_CATS, catLabel, statusLabel } from "@/lib/feedback";
+import dynamic from "next/dynamic";
+import { COLLAB_KINDS, FEEDBACK_CATS, catLabel, statusLabel } from "@/lib/feedback";
 import { Segment, Sheet, api, btnPrimary, field, useLang, useT } from "./ui";
+
+const ModelForm = dynamic(() => import("./ModelForm"), { ssr: false });
 
 type Item = { id: number; category: string; body: string; status: string; reply: string; at: number };
 
-/** 건의·불편·아이디어를 보내는 창. 로그인하지 않아도 보낼 수 있다. */
+/** 건의·협업 문의·아이디어를 보내는 창. 로그인하지 않아도 보낼 수 있다. */
 export default function FeedbackSheet({ loggedIn, onClose, toast, initialCat }: { loggedIn: boolean; onClose: () => void; toast: (m: string) => void; initialCat?: string }) {
   const t = useT();
   const lang = useLang();
@@ -18,7 +21,10 @@ export default function FeedbackSheet({ loggedIn, onClose, toast, initialCat }: 
   const [warpCredits, setWarpCredits] = useState("");
   // 내 계정이 워프 명단과 연결돼 있으면 고유번호가 없어도(구워프) 신청할 수 있다
   const [linked, setLinked] = useState(false);
+  const [kind, setKind] = useState("partner");
   const credit = cat === "credit";
+  const collab = cat === "collab";
+  const model = collab && kind === "model";
   const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
 
@@ -44,7 +50,7 @@ export default function FeedbackSheet({ loggedIn, onClose, toast, initialCat }: 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const r = await api("/api/feedback", "POST", { category: cat, body: text, email, warpCode, warpEmail, warpCredits });
+    const r = await api("/api/feedback", "POST", { category: cat, sub: collab ? kind : undefined, body: text, email, warpCode, warpEmail, warpCredits });
     setBusy(false);
     if (!r.ok) return toast(t(r.error));
     setText("");
@@ -60,9 +66,15 @@ export default function FeedbackSheet({ loggedIn, onClose, toast, initialCat }: 
   return (
     <Sheet title={t("의견 보내기")} blockId="S086" onClose={onClose}>
       <form onSubmit={send} className="space-y-3">
-        <p className="text-[15px] leading-relaxed text-sub">{t("건의, 불편한 점, 새 아이디어 무엇이든 좋아요. 운영자가 직접 읽고 답해 드려요.")}</p>
+        <p className="text-[15px] leading-relaxed text-sub">{t("건의, 협업 문의, 새 아이디어 무엇이든 좋아요. 운영자가 직접 읽고 답해 드려요.")}</p>
         <Segment label={t("종류")} value={cat} onChange={setCat} options={FEEDBACK_CATS.map(([k, l]) => [k, t(k === "credit" ? "크레딧 이관" : l)] as [string, string])} />
-        {credit ? (
+        {collab && <Segment label={t("협업 구분")} value={kind} onChange={setKind} options={COLLAB_KINDS.map(([k, l]) => [k, t(l)] as [string, string])} />}
+        {model ? (
+          <div data-block-id="C496" data-block-name="모델 지원 신청">
+            <p className="rounded-xl bg-bg px-3 py-2 text-[14px] leading-relaxed text-sub">{t("모델 지원은 아래 신청서로 받아요. 서류 확인 후 적어 주신 연락처로 연락드려요.")}</p>
+            <ModelForm embedded />
+          </div>
+        ) : credit ? (
           <div data-block-id="C425" data-block-name="크레딧 이관 신청" className="space-y-3">
             <p className="text-[16px] font-semibold">{t("크레딧 이관 신청")}</p>
             <p className="rounded-xl bg-bg px-3 py-2 text-[14px] leading-relaxed text-sub">{t("워프에서 쓰던 크레딧을 모두의카풀로 옮겨 드려요. 운영자가 워프 기록과 맞는지 확인한 뒤 지금 로그인한 계정으로 넣어 드리고 알려 드려요.")}</p>
@@ -89,13 +101,13 @@ export default function FeedbackSheet({ loggedIn, onClose, toast, initialCat }: 
         ) : (
           <textarea data-block-id="F086" className={field} rows={6} required minLength={5} maxLength={2000} placeholder={t("자유롭게 적어 주세요.")} value={text} onChange={(e) => setText(e.target.value)} />
         )}
-        {!loggedIn && !credit && (
+        {!loggedIn && !credit && !model && (
           <label className="block text-sm text-sub">
             {t("답변 받을 이메일 (선택)")}
             <input data-block-id="F087" className={`${field} mt-1`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
         )}
-        <button data-block-id="B086" data-block-name="의견 보내기" className={btnPrimary} disabled={busy || (credit && !loggedIn)}>{busy ? t("처리 중…") : credit ? t("이관 신청하기") : t("보내기")}</button>
+        {!model && <button data-block-id="B086" data-block-name="의견 보내기" className={btnPrimary} disabled={busy || (credit && !loggedIn)}>{busy ? t("처리 중…") : credit ? t("이관 신청하기") : t("보내기")}</button>}
       </form>
       {items.length > 0 && (
         <div className="mt-6">
