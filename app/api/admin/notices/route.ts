@@ -44,6 +44,8 @@ export async function POST(req: Request) {
   const roles = cleanList(b.roles, ROLE_KEYS);
   const genders = cleanList(b.genders, GENDER_KEYS);
   // 예전 화면(push: true/false)도 받는다.
+  // 이미지는 이 사이트에 올린 메일 이미지 주소만 받는다.
+  const image = /^\/api\/mail\/image\/[0-9a-f-]{36}$/i.test(String(b.image ?? "")) ? String(b.image) : "";
   const kind: NoticeKind = NOTICE_KINDS.find((k) => k === b.kind) ?? (b.push === true ? "both" : "notice");
   const wantPush = kind !== "notice";
   if (wantPush && !pushEnabled()) return json({ error: "푸시 알림 설정(VAPID 키)이 없어 푸시를 보낼 수 없습니다. '공지만'으로 보내 주세요." }, 400);
@@ -51,14 +53,14 @@ export async function POST(req: Request) {
     await ensureSchema();
     const sql = db();
     const t = await targetSummary(roles, genders, wantPush);
-    const row = await sql`insert into notices (title, body, roles, genders, target_count, kind) values (${title}, ${msg}, ${roles}::text[], ${genders}::text[], ${t.members}, ${kind}) returning id`;
+    const row = await sql`insert into notices (title, body, roles, genders, target_count, kind, image) values (${title}, ${msg}, ${roles}::text[], ${genders}::text[], ${t.members}, ${kind}, ${image}) returning id`;
     const id = Number(row[0].id);
     if (wantPush && t.pushIds.length) {
       const users = t.pushIds;
       after(async () => {
         let sent = 0;
         for (let i = 0; i < users.length; i += 50) {
-          const n = await Promise.all(users.slice(i, i + 50).map((u) => sendPush(u, { title: `[공지] ${title}`, body: msg.slice(0, 120), url: `/?notice=${id}`, tag: `notice-${id}` })));
+          const n = await Promise.all(users.slice(i, i + 50).map((u) => sendPush(u, { title: `[공지] ${title}`, body: msg.slice(0, 120), url: `/?notice=${id}`, tag: `notice-${id}`, ...(image ? { image } : {}) })));
           sent += n.filter((x) => x > 0).length;
           // 중간에도 기록해 두어 목록에서 진행 상황이 보이게 한다.
           await db()`update notices set push_sent = ${sent} where id = ${id}`;

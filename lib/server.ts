@@ -214,6 +214,15 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   // 관리자 '인증 메일 다시 보내기'가 같은 사람에게 하루 한 번만 보내도록
   await sql`alter table pending_signups add column if not exists resent_at timestamptz`;
   await sql`alter table users add column if not exists join_source text not null default ''`;
+  // 초대코드(2026-12-13): 내 코드·초대한 사람·시각. 가입 때 적은 코드는 인증이 끝날 때까지 pending_signups 에 둔다.
+  await sql`alter table users add column if not exists invite_code text`;
+  await sql`alter table users add column if not exists invited_by uuid`;
+  await sql`alter table users add column if not exists invited_at timestamptz`;
+  await sql`create unique index if not exists users_invite_code_uniq on users (invite_code) where invite_code is not null`;
+  await sql`create index if not exists users_invited_by_idx on users (invited_by) where invited_by is not null`;
+  await sql`alter table pending_signups add column if not exists invite_code text not null default ''`;
+  await sql`create unique index if not exists credit_invite_uniq on credit_ledger (user_id, day) where reason = 'invite'`;
+  await sql`create unique index if not exists credit_invited_uniq on credit_ledger (user_id) where reason = 'invited'`;
   // 워프(풀럭) 기존 회원 확인에 쓴 값(고유번호 또는 워프 이메일). 인증이 끝나면 대조해 이전 크레딧을 준다.
   await sql`alter table pending_signups add column if not exists legacy_key text not null default ''`;
   // 가입 때 입력한 출퇴근 정보(프로필). kind: commute(출퇴근) | other(기타, 주요 이동경로만)
@@ -746,6 +755,8 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`create index if not exists posts_user_role_idx on posts (user_id, role)`;
   // 공지 유형: notice(공지만: 팝업·띠) · push(푸시 알림만) · both(둘 다)
   await sql`alter table notices add column if not exists kind text not null default 'notice'`;
+  await sql`alter table notices add column if not exists image text not null default ''`;
+  await sql`create table if not exists fortunes (day text not null, sign int not null, body text not null, lucky text not null default '', src text not null default 'fixed', primary key (day, sign))`;
   await sql`update notices set kind = 'both' where kind = 'notice' and push_sent > 0`;
   // 채팅 목록(/api/requests)에서 "내가 보낸 신청 + 내 글에 들어온 신청"을 빨리 찾기 위한 색인
   await sql`create index if not exists requests_user_idx on requests (user_id)`;

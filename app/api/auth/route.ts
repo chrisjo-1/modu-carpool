@@ -10,6 +10,7 @@ import { sendEmailChangeMail, sendEmailChangedNotice, sendResetMail, siteUrl } f
 import { isAppleMail } from "@/lib/appleMail";
 import { findLegacyByKey, findTempHeldCode, maskEmail, normEmail } from "@/lib/legacy";
 import { logConsent, suppressedNow } from "@/lib/unsub";
+import { isInviteShape, normalizeInvite, redeemInvite } from "@/lib/invite";
 import { CONTACT_TYPES, JOIN_SOURCES, driverTier } from "@/lib/types";
 import { OCCUPATION_LABEL, SCHOOL_CAMPUSES, schoolKey } from "@/lib/schools";
 import { authEnabled, body, clearCookie, clientIp, overLimit, recordAttempt, currentUserId, db, ensureSchema, fail, json, needLogin, carPhotoUrl, photoUrl, setUserSession, text } from "@/lib/server";
@@ -75,6 +76,12 @@ export async function POST(req: Request) {
         // 쓰지 않은 임시 계정에 묶인 고유번호도 받는다(가입 뒤 크레딧 이관 신청 → 관리자 확인 때 옮김, 2026-11-17)
         if (!(await findLegacyByKey(warpKey)) && !(await findTempHeldCode(warpKey))) return json({ error: "워프 명단에서 찾을 수 없거나 이미 사용된 번호·이메일이에요. 다시 확인해 주세요." }, 400);
       }
+      // 초대코드(선택): 형식과 존재만 미리 확인하고, 인증이 끝나 계정이 생길 때 적용한다
+      const inviteRaw = normalizeInvite(b.inviteCode);
+      if (inviteRaw) {
+        if (!isInviteShape(inviteRaw) || !(await sql`select 1 from users where invite_code = ${inviteRaw} and withdrawn_at is null and not blocked`).length)
+          return json({ error: "없는 초대코드예요. 다시 확인하거나 비워 두고 가입한 뒤 내 정보에서 입력할 수 있어요." }, 400);
+      }
       // 가입 때 위치는 받지 않는다. 위치가 필요한 기능(CALL, 운전자 글)을 쓸 때 권한을 요청한다.
       const la = b.lat == null || b.lng == null ? null : Math.round(Number(b.lat) * 1e4) / 1e4;
       const ln = b.lat == null || b.lng == null ? null : Math.round(Number(b.lng) * 1e4) / 1e4;
@@ -90,11 +97,11 @@ export async function POST(req: Request) {
       const token = randomBytes(32).toString("hex");
       const mkt = b.marketing === true;
       // 이메일 인증을 마치기 전에는 계정을 만들지 않는다. 임시 가입 정보만 둔다.
-      await sql`insert into pending_signups (email, pw, name, notify, marketing, token_hash, ip, expires_at, loc_lat, loc_lng, join_source, legacy_key)
-        values (${email}, ${hash}, ${name}, ${b.notify !== false}, ${mkt}, ${hashToken(token)}, ${ip}, now() + interval '24 hours', ${locOk ? la : null}, ${locOk ? ln : null}, ${joinSource}, ${warpKey})
+      await sql`insert into pending_signups (email, pw, name, notify, marketing, token_hash, ip, expires_at, loc_lat, loc_lng, join_source, legacy_key, invite_code)
+        values (${email}, ${hash}, ${name}, ${b.notify !== false}, ${mkt}, ${hashToken(token)}, ${ip}, now() + interval '24 hours', ${locOk ? la : null}, ${locOk ? ln : null}, ${joinSource}, ${warpKey}, ${inviteRaw})
         on conflict (email) do update set pw = excluded.pw, name = excluded.name, notify = excluded.notify, marketing = excluded.marketing,
           token_hash = excluded.token_hash, ip = excluded.ip, created_at = now(), expires_at = excluded.expires_at,
-          loc_lat = excluded.loc_lat, loc_lng = excluded.loc_lng, join_source = excluded.join_source, legacy_key = excluded.legacy_key`;
+          loc_lat = excluded.loc_lat, loc_lng = excluded.loc_lng, join_source = excluded.join_source, legacy_key = excluded.legacy_key, invite_code = excluded.invite_code`;
       const sent = await sendVerifyMail(email, `${siteUrl()}/?verify=${token}`).catch(() => false);
       if (!sent) {
         await sql`delete from pending_signups where email = ${email}`;
@@ -134,7 +141,7 @@ async function createFromPending(token: string): Promise<{ id: string; welcome: 
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const sql = db();
   const rows = await sql`delete from pending_signups where token_hash = ${hashToken(token)} and expires_at > now()
-    returning email, pw, name, notify, marketing, loc_lat, loc_lng, join_source, legacy_key`;
+    returning email, pw, name, notify, marketing, loc_lat, loc_lng, join_source, legacy_key, invite_code`;
   if (!rows.length) return null;
   const p = rows[0];
   const email = String(p.email);
@@ -157,6 +164,8 @@ async function createFromPending(token: string): Promise<{ id: string; welcome: 
   const id = String(ins[0].id);
   if (mkt) await logConsent(id, email, true, "signup").catch(() => {});
   const welcome = await grant(id, "signup").catch(() => 0);
+  // 가입 때 적은 초대코드가 있으면 적용(실패해도 가입은 그대로, 내 정보에서 다시 입력할 수 있다)
+  if (p.invite_code) await redeemInvite(id, String(p.invite_code)).catch(() => null);
   // 가입 경로가 워프(풀럭) 기존 회원이면 이전 축하 크레딧을 준다.
   // 고유번호이거나 가입 이메일과 워프 이메일이 같으면 바로 연결한다. 다른 워프 이메일이면 그 주소로 확인 링크를 보내고, 눌러야 연결·지급한다.
   let legacy = 0;

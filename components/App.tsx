@@ -48,6 +48,7 @@ const PushGate = dynamic(() => import("./PushGate"), { ssr: false });
 // 앱 접속 팝업(관리자 > 사이트). 첫 화면이 뜬 뒤에 불러온다.
 const LaunchPopup = dynamic(() => import("./LaunchPopup"), { ssr: false });
 const ProfileGate = dynamic(() => import("./ProfileGate"), { ssr: false });
+const FortunePopup = dynamic(() => import("./FortunePopup"), { ssr: false });
 const InstallGate = dynamic(() => import("./InstallGate"), { ssr: false });
 const LANG_KEY = "modu.lang";
 // 마지막으로 받은 카풀 목록(하루 안 것만). 앱을 열면 먼저 보여 주고, 서버 목록이 오면 바꾼다.
@@ -775,6 +776,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
         <NoticePopup userId={user?.id ?? null} focus={noticeFocus} />
         {booted && !preview && <LaunchPopup />}
         {booted && !preview && user && user.consented !== false && !user.test && <ProfileGate user={user} onGo={() => setTab("me")} />}
+        {booted && !preview && user && user.consented !== false && !user.test && <FortunePopup />}
         {booted && installGate !== "off" && !linkVisit && !resetToken && !withdrawToken && !counselOpen && !leaveOpen && <InstallGate mode={installGate} />}
         {user && user.consented === false && !user.test && !consentLater && <ConsentSheet setUser={setUser} onClose={() => setConsentLater(true)} toast={setToastMsg} />}
         {withdrawToken && <Withdraw token={withdrawToken} onClose={() => setWithdrawToken("")} />}

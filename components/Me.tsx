@@ -19,6 +19,7 @@ import { DocLinks } from "./Account";
 import ChangePassword from "./ChangePassword";
 import ChangeEmail from "./ChangeEmail";
 const Withdraw = dynamic(() => import("./Withdraw"), { ssr: false });
+const InviteCard = dynamic(() => import("./Invite"), { ssr: false });
 const ContractSheet = dynamic(() => import("./Contract"), { ssr: false });
 const MyContracts = dynamic(() => import("./Contract").then((m) => m.MyContracts), { ssr: false });
 const AutoPostList = dynamic(() => import("./AutoPosts").then((m) => m.AutoPostList), { ssr: false });
@@ -574,6 +575,9 @@ export default function Me({
 
           <GroupTitle>{t("당근 · 보상")}</GroupTitle>
           <div className="space-y-2">
+            <Fold id="invite" blockId="C491" title={t("친구 초대")} summary={t("초대코드 · 서로 크레딧")}>
+              <InviteCard toast={toast} />
+            </Fold>
             <Fold id="karrot" blockId="C110" title={t("나의 당근함")}>
               <KarrotShowcase toast={toast} />
             </Fold>

@@ -66,6 +66,19 @@ export default function AuthForm({
   const [agree, setAgree] = useState({ terms: false, privacy: false, marketing: false });
   const [joinSource, setJoinSource] = useState("");
   const [warpKey, setWarpKey] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  // 초대 링크(/?invite=코드)로 들어오면 가입 화면에 코드를 채워 둔다
+  useEffect(() => {
+    try {
+      const c = new URLSearchParams(location.search).get("invite");
+      if (c) {
+        setInviteCode(c.slice(0, 12).toUpperCase());
+        setMode("signup");
+      }
+    } catch {
+      /* 주소를 읽지 못하면 넘어간다 */
+    }
+  }, []);
   useEffect(() => {
     api<{ rules?: { legacy?: number } }>("/api/credits").then((r) => r.ok && setLegacyBonus(r.data.rules?.legacy ?? 0));
   }, []);
@@ -94,7 +107,7 @@ export default function AuthForm({
     if (mode === "signup" && joinSource === "warp" && !warpKey.trim()) return toast(t("워프 고유번호(8자리) 또는 워프에 쓴 이메일을 입력해 주세요."));
     if (mode === "signup" && !(agree.terms && agree.privacy)) return toast(t("이용약관과 개인정보 수집·이용에 동의해 주세요."));
     setBusy(true);
-    const r = await api<{ user: User; credit?: number; verify?: string }>("/api/auth", "POST", { action: mode, email, password, notify: mode === "signup" ? true : undefined, ...(mode === "signup" ? { ...agree, joinSource, warpKey: joinSource === "warp" ? warpKey.trim() : "" } : {}) });
+    const r = await api<{ user: User; credit?: number; verify?: string }>("/api/auth", "POST", { action: mode, email, password, notify: mode === "signup" ? true : undefined, ...(mode === "signup" ? { ...agree, joinSource, warpKey: joinSource === "warp" ? warpKey.trim() : "", inviteCode: inviteCode.trim() } : {}) });
     setBusy(false);
     if (!r.ok) {
       shake(document.querySelector('[data-block-id="B042"]'));
@@ -178,6 +191,13 @@ export default function AuthForm({
             {t("워프 고유번호 또는 워프에 쓴 이메일")}
             <input data-block-id="F220" required className={`${field} mt-1`} value={warpKey} placeholder={t("예: 0000000A 또는 워프 이메일")} onChange={(e) => setWarpKey(e.target.value)} />
             <span className="mt-1 block text-[13px] leading-relaxed text-sub">{t("확인되면 이전 축하 크레딧을 한 번 드려요.")}</span>
+          </label>
+        )}
+        {mode === "signup" && (
+          <label data-block-id="F471" className="block text-sm text-sub">
+            {t("초대코드 (선택)")}
+            <input data-block-id="F472" className={`${field} mt-1 uppercase`} value={inviteCode} maxLength={12} autoCapitalize="characters" autoComplete="off" placeholder={t("친구에게 받은 6자리 코드")} onChange={(e) => setInviteCode(e.target.value)} />
+            <span className="mt-1 block text-[13px] leading-relaxed text-sub">{t("지금 못 적어도 괜찮아요. 가입한 뒤 내 정보에서 30일 안에 입력할 수 있어요.")}</span>
           </label>
         )}
         {mode === "signup" && <Consent value={agree} onChange={setAgree} />}

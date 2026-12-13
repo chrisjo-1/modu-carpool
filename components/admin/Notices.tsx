@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { shrinkImage } from "@/lib/shrinkImage";
 
 type Kind = "notice" | "push" | "both";
 type Row = { id: number; kind?: Kind; kindLabel?: string; title: string; body: string; label: string; active: boolean; targets: number; pushSent: number; reads: number; at: number };
@@ -14,7 +15,8 @@ const CHIPS: [string, string, "roles" | "genders"][] = [["driver", "운전자", 
 
 export default function Notices() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [f, setF] = useState({ title: "", body: "", roles: [] as string[], genders: [] as string[], kind: "both" as Kind });
+  const [f, setF] = useState({ title: "", body: "", roles: [] as string[], genders: [] as string[], kind: "both" as Kind, image: "" });
+  const [up, setUp] = useState(false);
   const [pv, setPv] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -32,6 +34,23 @@ export default function Notices() {
 
   const toggle = (key: string, group: "roles" | "genders") => setF((x) => ({ ...x, [group]: x[group].includes(key) ? x[group].filter((k) => k !== key) : [...x[group], key] }));
 
+  const pick = async (file?: File) => {
+    if (!file) return;
+    setUp(true);
+    try {
+      const blob = await shrinkImage(file);
+      const gif = file.type === "image/gif";
+      const fd = new FormData();
+      fd.append("file", new File([blob], gif ? file.name : "notice.jpg", { type: gif ? "image/gif" : "image/jpeg" }));
+      const r = await fetch("/api/admin/mail-images", { method: "POST", body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.id) setMsg(j.error ?? "이미지를 올리지 못했습니다.");
+      else setF((cur) => ({ ...cur, image: `/api/mail/image/${j.id}` }));
+    } catch {
+      setMsg("이미지를 읽지 못했어요. 다른 사진으로 해 주세요.");
+    }
+    setUp(false);
+  };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const what = f.kind === "notice" ? "공지를 올릴까요?(팝업·홈 공지 띠)" : f.kind === "push" ? `푸시 알림만 보낼까요?(푸시 받는 ${n(pv?.pushMembers ?? 0)}명)` : `공지를 올리고 푸시 알림도 보낼까요?(푸시 ${n(pv?.pushMembers ?? 0)}명)`;
@@ -40,7 +59,7 @@ export default function Notices() {
     const r = await call("POST", "/api/admin/notices", f);
     setBusy(false);
     setMsg(r.ok ? `${f.kind === "push" ? "푸시 알림을 보내기 시작했습니다" : "공지를 올렸습니다"}. 대상 ${n(r.j.targets)}명${r.j.pushQueued ? ` · 푸시 ${n(r.j.pushQueued)}명에게 보내는 중(목록의 '푸시' 칸에서 보낸 수 확인)` : ""}` : r.j.error ?? "보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
-    if (r.ok) setF({ title: "", body: "", roles: [], genders: [], kind: "both" });
+    if (r.ok) setF({ title: "", body: "", roles: [], genders: [], kind: "both", image: "" });
     load();
   };
 
@@ -50,6 +69,17 @@ export default function Notices() {
         <h2 className="text-lg font-semibold">공지 보내기</h2>
         <label className="block text-sm text-sub">제목<input data-block-id="F120" className={`${input} mt-1`} required minLength={2} maxLength={60} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label className="block text-sm text-sub">내용<textarea data-block-id="F121" className={`${input} mt-1`} rows={5} required minLength={2} maxLength={1000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
+        <div data-block-id="F474" data-block-name="공지 이미지" className="space-y-2">
+          <p className="text-sm text-sub">이미지 (선택) <span className="text-xs">· 공지 팝업에 나와요. 푸시는 안드로이드 크롬에서만 사진이 보이고, 아이폰은 글만 보여요.</span></p>
+          {f.image && <img src={f.image} alt="" className="max-h-40 rounded-xl border border-line" />}
+          <div className="flex items-center gap-2">
+            <label className="cursor-pointer rounded-lg border border-line bg-white px-3 py-2 text-sm">
+              {up ? "올리는 중…" : f.image ? "다른 이미지" : "이미지 올리기"}
+              <input type="file" accept="image/*" className="hidden" disabled={up} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+            {f.image && <button type="button" data-block-id="B567" className="text-sm text-warn" onClick={() => setF({ ...f, image: "" })}>이미지 빼기</button>}
+          </div>
+        </div>
         <div>
           <p className="text-sm text-sub">받는 사람 <span className="text-xs">(아무것도 고르지 않으면 전체 회원 · 같은 줄은 '또는', 줄끼리는 '그리고')</span></p>
           <div className="mt-2 flex flex-wrap gap-2">

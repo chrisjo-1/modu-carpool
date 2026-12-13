@@ -11,7 +11,7 @@ function setup() {
   ready = true;
 }
 
-export type PushPayload = { title: string; body: string; url: string; tag?: string };
+export type PushPayload = { title: string; body: string; url: string; tag?: string; image?: string };
 
 /** 회원의 모든 기기로 푸시를 보낸다. 만료된 구독은 지운다. 실패해도 본래 동작은 계속된다. */
 export async function sendPush(userId: string, payload: PushPayload) {

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Sheet, api, btnPrimary, useLang, useT } from "./ui";
 
-type Notice = { id: number; title: string; body: string; read: boolean; at: number };
+type Notice = { id: number; title: string; body: string; image?: string; read: boolean; at: number };
 const day = (ms: number, lang: string) => new Date(ms).toLocaleDateString(lang === "ko" ? "ko-KR" : lang, { year: "numeric", month: "long", day: "numeric" });
 
 /** 로그인한 회원에게 아직 확인하지 않은 공지를 하나씩 팝업으로 보여 준다. */
@@ -45,6 +45,7 @@ export function NoticePopup({ userId, focus }: { userId: string | null; focus: n
           <h2 id="notice-title" className="mt-1 text-xl font-bold leading-snug">{n.title}</h2>
           <p className="num mt-1 text-[13px] text-sub">{day(n.at, lang)}</p>
         </div>
+        {n.image && <img src={n.image} alt="" loading="lazy" className="max-h-56 w-full rounded-2xl object-cover" />}
         <p className="max-h-[50vh] overflow-y-auto supports-[height:1dvh]:max-h-[50dvh] whitespace-pre-wrap break-words text-[15px] leading-relaxed">{n.body}</p>
         <button data-block-id="B084" data-block-name="공지 확인" className={btnPrimary} onClick={close}>{t("확인")}</button>
       </div>
@@ -78,6 +79,7 @@ export function NoticeList({ onClose }: { onClose: () => void }) {
                 </span>
                 {!n.read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-warn" aria-label={t("새 공지")} />}
               </button>
+              {openId === n.id && n.image && <img src={n.image} alt="" loading="lazy" className="mt-2 w-full rounded-xl" />}
               {openId === n.id && <p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-bg px-4 py-3 text-[15px] leading-relaxed">{n.body}</p>}
             </li>
           ))}

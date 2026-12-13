@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-type Rules = { signup: number; attend: number; post: number; nudge: number; legacy: number; car: number; photo: number; firstpost: number; karrot: number; note: number };
+type Rules = { signup: number; attend: number; post: number; nudge: number; legacy: number; car: number; photo: number; firstpost: number; karrot: number; note: number; invite: number; invited: number };
 type Row = { id: number; amount: number; reason: string; memo: string; created_at: number; user_id: string; name: string; email: string; credits: number };
 type Data = { rules: Rules; labels: Record<string, string>; totals: { issued: number; used: number; balance: number; attendToday: number }; ledger: Row[] };
 
@@ -19,6 +19,8 @@ const RULE_ROWS: [keyof Rules, string, string][] = [
   ["photo", "프로필 사진 등록 축하", "프로필 사진을 처음 등록한 회원에게 한 번. 사진을 삭제하면 같은 금액을 차감(음수 잔액 허용)"],
   ["attend", "출석하기", "하루 한 번, 내 정보의 출석 버튼"],
   ["post", "카풀 게시", "하루 한 번, 일회성·정기카풀 글 등록"],
+  ["invite", "친구 초대 보상 (초대한 사람)", "내 초대코드로 새 회원이 들어올 때마다. 한 사람이 보상받는 초대는 30명까지"],
+  ["invited", "초대코드 입력 보상 (받은 사람)", "초대코드를 입력한 회원에게 한 번 (가입 때 또는 가입 후 30일 안)"],
   ["nudge", "메일로 알리기 (차감)", "채팅에서 메일 발송에 성공했을 때만"],
   ["note", "쪽지 보내기 (차감)", "글쓴이에게 처음 연락하는 쪽지 1통. 7일 안에 답이 없으면 절반을 돌려줌"],
 ];

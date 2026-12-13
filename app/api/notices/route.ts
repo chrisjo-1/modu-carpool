@@ -14,19 +14,19 @@ export async function GET(req: Request) {
     await ensureSchema();
     const sql = db();
     const rows = ticker
-      ? await sql`select n.id, n.title, n.body, n.roles, n.genders, n.created_at, true as read
+      ? await sql`select n.id, n.title, n.body, n.image, n.roles, n.genders, n.created_at, true as read
                   from notices n where n.active and n.kind <> 'push' and n.created_at > now() - interval '30 days'
                   order by n.id desc limit 5`
       : all
-      ? await sql`select n.id, n.title, n.body, n.roles, n.genders, n.created_at, (r.user_id is not null) as read
+      ? await sql`select n.id, n.title, n.body, n.image, n.roles, n.genders, n.created_at, (r.user_id is not null) as read
                   from notices n left join notice_reads r on r.notice_id = n.id and r.user_id = ${me}
                   order by n.id desc limit 30`
-      : await sql`select n.id, n.title, n.body, n.roles, n.genders, n.created_at, false as read
+      : await sql`select n.id, n.title, n.body, n.image, n.roles, n.genders, n.created_at, false as read
                   from notices n where n.active and n.kind <> 'push' and not exists (select 1 from notice_reads r where r.notice_id = n.id and r.user_id = ${me})
                   order by n.id desc limit 10`;
     const mine = [];
     for (const n of rows) if ((await targetUsers(n.roles as string[], n.genders as string[], me)).length) mine.push(n);
-    return json({ notices: mine.map((n) => ({ id: Number(n.id), title: n.title, body: n.body, read: !!n.read, at: new Date(n.created_at as string).getTime() })) });
+    return json({ notices: mine.map((n) => ({ id: Number(n.id), title: n.title, body: n.body, image: String(n.image ?? ""), read: !!n.read, at: new Date(n.created_at as string).getTime() })) });
   } catch (e) {
     return fail(e);
   }
