@@ -18,6 +18,7 @@ import RouteAlerts from "./RouteAlerts";
 import { DocLinks } from "./Account";
 import ChangePassword from "./ChangePassword";
 import ChangeEmail from "./ChangeEmail";
+import { isDaumMail } from "@/lib/kakaoMailShape";
 const Withdraw = dynamic(() => import("./Withdraw"), { ssr: false });
 const InviteCard = dynamic(() => import("./Invite"), { ssr: false });
 const ContractSheet = dynamic(() => import("./Contract"), { ssr: false });
@@ -55,7 +56,10 @@ function profileItems(user: User, hasCommute: boolean, pushState: string, t: (s:
     ...(pushState === "on" || pushState === "off" || pushState === "disabled" ? [{ k: "push", label: t("알림 켜기"), ok: pushState === "on" }] : []),
   ];
   const done = items.filter((x) => x.ok).length;
-  return { driver, items, done, pct: items.length ? Math.round((100 * done) / items.length) : 100 };
+  // 버튼의 %는 프로필 정보만 센다(알림은 기기 상태가 늦게 바뀌어 채움이 켜졌다 꺼지는 깜빡임이 생김)
+  const info = items.filter((x) => x.k !== "push");
+  const infoDone = info.filter((x) => x.ok).length;
+  return { driver, items, done, pct: info.length ? Math.round((100 * infoDone) / info.length) : 100 };
 }
 
 /**
@@ -200,6 +204,14 @@ export default function Me({
   const [zoom, setZoom] = useState(false);
   const [blocks, setBlocks] = useState<{ id: string; name: string; photo: string }[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useState(false);
+  // 다음·한메일 안내 창의 [메일 바꾸기]나 아래 카드가 메일 바꾸기 창을 바로 연다
+  useEffect(() => {
+    const open = () => setMailOpen(true);
+    try { if (sessionStorage.getItem("modu.mailchange.go")) { sessionStorage.removeItem("modu.mailchange.go"); setMailOpen(true); } } catch { /* 무시 */ }
+    window.addEventListener("modu:change-email", open);
+    return () => window.removeEventListener("modu:change-email", open);
+  }, []);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   // 정기카풀 한 쌍 중 출근 글을 기준으로 연다(퇴근 글은 목록에 따로 보인다).
@@ -339,6 +351,13 @@ export default function Me({
                 {!user.photo ? t("카풀을 올리거나 신청·호출하려면 프로필 사진이 필요해요. 본인 사진이 원칙이며, AI로 보정한 사진이나 얼굴이 나오지 않는 전신 사진도 가능해요.") : t("연락 방법과 성별을 입력해 주세요.")}
               </p>
             )}
+            {isDaumMail(user.email) && (
+              <div data-block-id="C495" data-block-name="다음·한메일 변경 필수 카드" className="space-y-2 rounded-xl bg-warnSoft px-4 py-3">
+                <p className="text-[14px] font-semibold leading-relaxed text-[#7C2D12]">{t("다음·한메일은 알림 메일이 잘 닿지 않아요. 카카오메일 등 다른 메일로 꼭 바꿔 주세요.")}</p>
+                <button type="button" data-block-id="B574" data-block-name="메일 바꾸기 카드 버튼" onClick={() => setMailOpen(true)} className={btnPrimary}>{t("로그인 메일 바꾸기")}</button>
+              </div>
+            )}
+            {mailOpen && <ChangeEmail email={user.email} toast={toast} standalone onClose={() => setMailOpen(false)} />}
             <ProfileDone user={user} hasCommute={!!regular} pushState={push.state} onFix={(k) => {
               if (k === "commute") return onCommute(regular, false);
               if (k === "push") return void push.turnOn().then((err) => err && toast(t(err)));
@@ -352,8 +371,8 @@ export default function Me({
             }} />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" data-block-id="B403" data-block-name="프로필 수정 펼치기" aria-expanded={editOpen} aria-controls="profile-edit" onClick={() => setEditOpen((v) => !v)} className={`relative overflow-hidden rounded-xl border px-3 py-3 text-[15px] font-semibold ${editOpen ? "border-accent bg-accentSoft text-accent" : "border-line bg-white text-ink"}`}>
-                {!editOpen && prof.pct < 100 && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/20 motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${prof.pct}%` }} />}
-                <span className="relative">{editOpen ? t("수정 닫기") : prof.pct < 100 ? `${t("프로필 수정")} · ${prof.pct}%` : t("프로필 수정")}</span>
+                {!editOpen && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/20 motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${prof.pct}%` }} />}
+                <span className="relative">{editOpen ? t("수정 닫기") : `${t("프로필 수정")} · ${prof.pct}%${prof.pct >= 100 ? " ✓" : ""}`}</span>
               </button>
               <button type="button" data-block-id="B050" data-block-name="내 프로필" onClick={() => onProfile(user.id)} className="rounded-xl border border-line bg-white px-3 py-3 text-[15px] font-semibold text-ink">
                 {t("별점 · 지난 카풀")}

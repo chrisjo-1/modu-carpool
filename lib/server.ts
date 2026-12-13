@@ -223,6 +223,7 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`alter table pending_signups add column if not exists invite_code text not null default ''`;
   await sql`create unique index if not exists credit_invite_uniq on credit_ledger (user_id, day) where reason = 'invite'`;
   await sql`create unique index if not exists credit_invited_uniq on credit_ledger (user_id) where reason = 'invited'`;
+  await sql`create unique index if not exists credit_kakaomail_uniq on credit_ledger (user_id) where reason = 'kakaomail'`;
   // 워프(풀럭) 기존 회원 확인에 쓴 값(고유번호 또는 워프 이메일). 인증이 끝나면 대조해 이전 크레딧을 준다.
   await sql`alter table pending_signups add column if not exists legacy_key text not null default ''`;
   // 가입 때 입력한 출퇴근 정보(프로필). kind: commute(출퇴근) | other(기타, 주요 이동경로만)

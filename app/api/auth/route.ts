@@ -11,6 +11,7 @@ import { isAppleMail } from "@/lib/appleMail";
 import { findLegacyByKey, findTempHeldCode, maskEmail, normEmail } from "@/lib/legacy";
 import { logConsent, suppressedNow } from "@/lib/unsub";
 import { isInviteShape, normalizeInvite, redeemInvite } from "@/lib/invite";
+import { grantKakaoMail, isKakaoMail } from "@/lib/kakaoMail";
 import { CONTACT_TYPES, JOIN_SOURCES, driverTier } from "@/lib/types";
 import { OCCUPATION_LABEL, SCHOOL_CAMPUSES, schoolKey } from "@/lib/schools";
 import { authEnabled, body, clearCookie, clientIp, overLimit, recordAttempt, currentUserId, db, ensureSchema, fail, json, needLogin, carPhotoUrl, photoUrl, setUserSession, text } from "@/lib/server";
@@ -137,7 +138,7 @@ export async function POST(req: Request) {
  * 인증 링크의 토큰으로 임시 가입 정보를 찾아 계정을 만든다.
  * 성공하면 회원 id와 지급 크레딧, 이미 가입된 이메일이면 "taken", 링크가 아니면 null.
  */
-async function createFromPending(token: string): Promise<{ id: string; welcome: number; legacy: number; legacyPending: boolean; warpTransfer: string } | "taken" | null> {
+async function createFromPending(token: string): Promise<{ id: string; welcome: number; kakao: number; legacy: number; legacyPending: boolean; warpTransfer: string } | "taken" | null> {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const sql = db();
   const rows = await sql`delete from pending_signups where token_hash = ${hashToken(token)} and expires_at > now()
@@ -164,6 +165,8 @@ async function createFromPending(token: string): Promise<{ id: string; welcome: 
   const id = String(ins[0].id);
   if (mkt) await logConsent(id, email, true, "signup").catch(() => {});
   const welcome = await grant(id, "signup").catch(() => 0);
+  // 카카오메일(@kakao.com)로 가입하면 보너스(회원당 1회)
+  const kakao = await grantKakaoMail(id, email).catch(() => 0);
   // 가입 때 적은 초대코드가 있으면 적용(실패해도 가입은 그대로, 내 정보에서 다시 입력할 수 있다)
   if (p.invite_code) await redeemInvite(id, String(p.invite_code)).catch(() => null);
   // 가입 경로가 워프(풀럭) 기존 회원이면 이전 축하 크레딧을 준다.
@@ -186,7 +189,7 @@ async function createFromPending(token: string): Promise<{ id: string; welcome: 
     legacyPending = true;
   }
   await setUserSession(id);
-  return { id, welcome, legacy, legacyPending, warpTransfer };
+  return { id, welcome, kakao, legacy, legacyPending, warpTransfer };
 }
 
 /** 워프 대조 행을 이 회원에게 연결하고, 처음이면 이전 축하 크레딧을 준다. 다른 회원이 이미 쓴 행이면 0. */
@@ -245,7 +248,7 @@ async function verifyEmail(b: Record<string, unknown>) {
     // 가입 전 인증: 임시 가입 정보로 계정을 만든다.
     const created = await createFromPending(token);
     if (created === "taken") return json({ error: "이미 가입된 이메일입니다. 로그인해 주세요." }, 409);
-    if (created) return json({ ok: true, created: true, welcome: created.welcome, legacy: created.legacy, legacyPending: created.legacyPending, warpTransfer: created.warpTransfer, user: await profile(created.id) });
+    if (created) return json({ ok: true, created: true, welcome: created.welcome, kakao: created.kakao, legacy: created.legacy, legacyPending: created.legacyPending, warpTransfer: created.warpTransfer, user: await profile(created.id) });
     // 예전 방식(이미 가입된 회원의 인증 메일)
     const id = await finishVerify(token);
     if (!id) return json({ error: "인증 링크가 만료되었거나 이미 사용되었습니다. 로그인 후 위쪽 안내에서 인증 메일을 다시 받아 주세요." }, 400);
@@ -379,11 +382,14 @@ async function resetPassword(b: Record<string, unknown>) {
     if (!used.length) return json({ error: "링크가 만료되었거나 이미 사용되었습니다. 비밀번호 찾기를 다시 해 주세요." }, 400);
     const id = String(used[0].user_id);
     const hash = await bcrypt.hash(password, 10);
+    // 비번을 처음 정하는 임시 계정(워프 명단으로 만든 계정)이 카카오메일이면 가입을 마친 것으로 보고 보너스를 준다(2026-12-14 사용자 결정)
+    const before = await sql`select pw_reset_required, email from users where id = ${id}`;
     const rows = await sql`update users set pw = ${hash}, pw_reset_required = false, pw_at = date_trunc('second', now()) - interval '2 seconds' where id = ${id} and not blocked and withdrawn_at is null returning id`;
     if (!rows.length) return json({ error: "이용이 정지된 계정입니다." }, 403);
     await sql`update password_resets set used = true where user_id = ${id}`;
+    const kakao = before.length && before[0].pw_reset_required && isKakaoMail(String(before[0].email)) ? await grantKakaoMail(id, String(before[0].email)).catch(() => 0) : 0;
     await setUserSession(id);
-    return json({ user: await profile(id) });
+    return json({ user: await profile(id), kakao });
   } catch (e) {
     return fail(e);
   }
@@ -585,11 +591,13 @@ async function confirmEmailChange(b: Record<string, unknown>) {
     const taken = await sql`select 1 from users where lower(email) = ${next} and id <> ${id}`;
     if (taken.length) return json({ error: "그 사이 다른 계정이 이 메일을 쓰게 되었어요. 다른 메일로 다시 해 주세요." }, 409);
     await sql`update users set email = ${next}, email_verified = true where id = ${id}`;
+    // 카카오메일이 아니던 회원이 카카오메일로 바꾸면 보너스(회원당 1회, 이미 카카오메일이던 회원은 대상 아님)
+    const kakao = !isKakaoMail(String(old[0].email)) ? await grantKakaoMail(id, next).catch(() => 0) : 0;
     await sql`insert into email_change_log (user_id, old_email, new_email, by) values (${id}, ${String(old[0].email)}, ${next}, 'self')`;
     if (!isAppleMail(String(old[0].email))) await sendEmailChangedNotice(String(old[0].email), next).catch(() => false);
     const me = await currentUserId();
     if (!me) await setUserSession(id);
-    return json({ ok: true, user: await profile(id) });
+    return json({ ok: true, kakao, user: await profile(id) });
   } catch (e) {
     return fail(e);
   }

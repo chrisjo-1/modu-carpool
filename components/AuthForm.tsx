@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { JOIN_SOURCES, type User } from "@/lib/types";
 import { creditText } from "./Credits";
+import { isDaumMail, isKakaoMail } from "@/lib/kakaoMailShape";
 import { pushHint, type usePush } from "./Push";
 import { Segment, Sheet, api, btnPrimary, field, shake, useLang, useT } from "./ui";
 
@@ -63,6 +64,7 @@ export default function AuthForm({
   const [warpHelp, setWarpHelp] = useState(false);
   const [sentMsg, setSentMsg] = useState("");
   const [legacyBonus, setLegacyBonus] = useState(0);
+  const [kakaoBonus, setKakaoBonus] = useState(0);
   const [agree, setAgree] = useState({ terms: false, privacy: false, marketing: false });
   const [joinSource, setJoinSource] = useState("");
   const [warpKey, setWarpKey] = useState("");
@@ -80,7 +82,11 @@ export default function AuthForm({
     }
   }, []);
   useEffect(() => {
-    api<{ rules?: { legacy?: number } }>("/api/credits").then((r) => r.ok && setLegacyBonus(r.data.rules?.legacy ?? 0));
+    api<{ rules?: { legacy?: number; kakaomail?: number } }>("/api/credits").then((r) => {
+      if (!r.ok) return;
+      setLegacyBonus(r.data.rules?.legacy ?? 0);
+      setKakaoBonus(r.data.rules?.kakaomail ?? 0);
+    });
   }, []);
 
   // 이 기기에 기억한 이메일이 있으면 비밀번호만 입력하게 한다.
@@ -156,6 +162,20 @@ export default function AuthForm({
           <p data-block-id="C053" data-block-name="워프 회원 안내" className="rounded-xl bg-[#FFF7E6] px-4 py-3 text-[14px] leading-relaxed text-[#7A4A00]">
             <b>{t("구 워프 회원이셨나요?")}</b> {t("워프에 가입했던 이메일로 가입하면")} <b className="num">{creditText(legacyBonus, lang)}</b> {t("크레딧을 추가로 드려요.")}
           </p>
+        )}
+        {mode === "signup" && kakaoBonus > 0 && (
+          <div data-block-id="C493" data-block-name="카카오메일 가입 권장" className={`rounded-xl px-4 py-3 text-[14px] leading-relaxed ${isKakaoMail(email) ? "bg-[#E8F7EE] text-[#14532D]" : isDaumMail(email) ? "bg-warnSoft text-[#7C2D12]" : "bg-[#FEF3C7] text-[#713F12]"}`}>
+            {isDaumMail(email) && <p className="mb-1"><b>{t("다음·한메일은 인증 메일과 알림 메일이 잘 닿지 않아요.")}</b> {t("카카오메일이나 평소 자주 확인하는 메일로 가입해 주세요.")}</p>}
+            {isKakaoMail(email) ? (
+              <p><b>{t("카카오메일이에요! 가입을 마치면")} +{creditText(kakaoBonus, lang)} {t("크레딧을 더 드려요.")}</b> {t("카톡으로 알림이 와서 놓치지 않아요.")}</p>
+            ) : (
+              <>
+                <p><b>{t("카카오메일(@kakao.com)로 가입하면")} +{creditText(kakaoBonus, lang)} {t("크레딧을 더 드려요.")}</b></p>
+                <p className="mt-1">{t("카카오메일은 새 메일이 오면 카카오톡으로 알려 줘서, 카풀 신청·채팅 알림을 놓치지 않아요.")}</p>
+                <a data-block-id="B571" data-block-name="카카오메일 만들기" href="https://mail.kakao.com" target="_blank" rel="noopener noreferrer" className="mt-1 inline-block font-semibold underline">{t("카카오메일이 없다면 만들기")}</a>
+              </>
+            )}
+          </div>
         )}
         {usingSaved ? (
           <div data-block-id="C052" data-block-name="기억한 이메일" className="flex items-center justify-between gap-3 rounded-xl bg-bg px-4 py-3">

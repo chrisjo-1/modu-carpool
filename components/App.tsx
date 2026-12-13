@@ -18,6 +18,7 @@ import { usePush } from "./Push";
 import { setPushGateState } from "@/lib/pushGate";
 import { Bubble, HintContext, Icon, LangContext, PhotoZoomLayer, Sheet, SkeletonCards, api, setPhotoZoom } from "./ui";
 import { defaultRoleFor, type Place } from "@/lib/types";
+import { isDaumMail } from "@/lib/kakaoMailShape";
 
 type Tab = "home" | "post" | "subway" | "chat" | "me";
 
@@ -48,6 +49,7 @@ const PushGate = dynamic(() => import("./PushGate"), { ssr: false });
 // 앱 접속 팝업(관리자 > 사이트). 첫 화면이 뜬 뒤에 불러온다.
 const LaunchPopup = dynamic(() => import("./LaunchPopup"), { ssr: false });
 const ProfileGate = dynamic(() => import("./ProfileGate"), { ssr: false });
+const MailGate = dynamic(() => import("./MailGate"), { ssr: false });
 const FortunePopup = dynamic(() => import("./FortunePopup"), { ssr: false });
 const InstallGate = dynamic(() => import("./InstallGate"), { ssr: false });
 const LANG_KEY = "modu.lang";
@@ -377,18 +379,18 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
       const emailChange = q.get("emailchange");
       if (emailChange) {
         history.replaceState(null, "", location.pathname);
-        api<{ user: User }>("/api/auth", "POST", { action: "confirmEmailChange", token: emailChange }).then((r) => {
+        api<{ user: User; kakao?: number }>("/api/auth", "POST", { action: "confirmEmailChange", token: emailChange }).then((r) => {
           if (!r.ok) return setToastMsg(translate(langNow(), r.error));
           setUser(r.data.user);
           setPreview(false);
           setTab("me");
-          setToastMsg(`${translate(langNow(), "로그인 메일을 바꿨어요.")} ${r.data.user.email}`);
+          setToastMsg(`${translate(langNow(), "로그인 메일을 바꿨어요.")} ${r.data.user.email}${r.data.kakao ? ` · ${translate(langNow(), "카카오메일 보너스")} +${creditText(r.data.kakao, langNow())}` : ""}`);
         });
       }
       const verify = q.get("verify");
       if (verify) {
         history.replaceState(null, "", location.pathname);
-        api<{ user: User; legacy?: number; welcome?: number; created?: boolean; legacyPending?: boolean; warpTransfer?: string }>("/api/auth", "POST", { action: "verify", token: verify }).then((r) => {
+        api<{ user: User; legacy?: number; welcome?: number; kakao?: number; created?: boolean; legacyPending?: boolean; warpTransfer?: string }>("/api/auth", "POST", { action: "verify", token: verify }).then((r) => {
           if (!r.ok) return setToastMsg(translate(langNow(), r.error));
           // 워프 고유번호를 적고 새 메일로 가입한 회원: 크레딧 이관 신청 창을 그 번호로 바로 연다(2026-11-17)
           if (r.data.warpTransfer) setNextCredit(true);
@@ -397,7 +399,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
           setTab("me");
           // 인증 링크로 가입이 끝난 경우: 가입 축하 크레딧과 워프 이전 크레딧을 함께 알린다.
           const msg = translate(langNow(), r.data.created ? "가입을 마쳤어요. 환영합니다!" : "이메일 인증을 마쳤어요. 이제 글쓰기와 카풀 신청을 할 수 있어요.");
-          const bonus = [r.data.welcome ? `${translate(langNow(), "가입 축하 크레딧이 적립됐어요.")} +${creditText(r.data.welcome, langNow())}` : "", r.data.legacy ? `${translate(langNow(), "워프 회원 이전 축하")} +${creditText(r.data.legacy, langNow())}` : ""].filter(Boolean).join(" · ");
+          const bonus = [r.data.welcome ? `${translate(langNow(), "가입 축하 크레딧이 적립됐어요.")} +${creditText(r.data.welcome, langNow())}` : "", r.data.kakao ? `${translate(langNow(), "카카오메일 보너스")} +${creditText(r.data.kakao, langNow())}` : "", r.data.legacy ? `${translate(langNow(), "워프 회원 이전 축하")} +${creditText(r.data.legacy, langNow())}` : ""].filter(Boolean).join(" · ");
           const pendingMsg = r.data.legacyPending ? translate(langNow(), "워프 회원 확인 메일을 보냈어요. 메일의 링크를 누르면 이전 축하 크레딧을 드려요.") : "";
           setToastMsg([bonus ? `${msg} ${bonus}` : msg, pendingMsg].filter(Boolean).join(" "));
         });
@@ -776,6 +778,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
         <NoticePopup userId={user?.id ?? null} focus={noticeFocus} />
         {booted && !preview && <LaunchPopup />}
         {booted && !preview && user && user.consented !== false && !user.test && <ProfileGate user={user} onGo={() => setTab("me")} />}
+        {booted && !preview && user && user.consented !== false && !user.test && isDaumMail(user.email) && <MailGate user={user} onGo={() => setTab("me")} />}
         {booted && !preview && user && user.consented !== false && !user.test && <FortunePopup />}
         {booted && installGate !== "off" && !linkVisit && !resetToken && !withdrawToken && !counselOpen && !leaveOpen && <InstallGate mode={installGate} />}
         {user && user.consented === false && !user.test && !consentLater && <ConsentSheet setUser={setUser} onClose={() => setConsentLater(true)} toast={setToastMsg} />}
