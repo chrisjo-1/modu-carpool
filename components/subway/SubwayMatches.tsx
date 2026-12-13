@@ -346,15 +346,22 @@ function SeatChat({ id }: { id: string }) {
     box.current?.scrollTo({ top: box.current.scrollHeight });
   }, [list.length]);
 
+  // 한 번에 하나씩(Enter를 연달아 눌러도 중복·순서 뒤바뀜 없게), 보내자마자 입력칸을 비우고 실패하면 되돌린다.
+  const lock = useRef(false);
   const send = async () => {
     const body = text.trim();
-    if (!body) return;
+    if (!body || lock.current) return;
+    lock.current = true;
     setBusy(true);
     setErr("");
-    const r = await api("/api/seat/chat", "POST", { id, body });
-    setBusy(false);
-    if (!r.ok) return setErr(t(r.error));
     setText("");
+    const r = await api("/api/seat/chat", "POST", { id, body });
+    lock.current = false;
+    setBusy(false);
+    if (!r.ok) {
+      setText((cur) => cur || body);
+      return setErr(t(r.error));
+    }
     pull();
   };
 
