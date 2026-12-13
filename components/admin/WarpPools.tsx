@@ -2,10 +2,12 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import NotifyModal, { type NotifyTarget } from "./NotifyModal";
+import type { PoolSmsTarget } from "./PoolSms";
 import PoolJob from "./PoolJob";
 import type { MapPoint } from "./PairMap";
 
 const PairMap = dynamic(() => import("./PairMap"), { ssr: false });
+const PoolSms = dynamic(() => import("./PoolSms"), { ssr: false });
 
 type Stats = { total: number; drivers: number; geo: number; geoWait: number; geoFail: number; moved: number; bad: number; linked: number; inLegacy: number; modoPosts: number };
 type Row = { code: string; active: boolean; role: "driver" | "rider"; home: string; work: string; region: string; timeGo: string; timeBack: string; warpId: string; regDate: string; geo: boolean; tried: boolean; moved: boolean; short: string; dup: number; userId: string | null; name: string; withdrawn: boolean; hasMail: boolean; bad: boolean; live: boolean; homeShort: string; workShort: string; homeArea: string; workArea: string };
@@ -58,6 +60,7 @@ const roleChip = (r: "driver" | "rider") => <span className={`rounded-full px-2 
 /**
  * 관리자 > 카풀 > 정기 매칭(S413). 워프 정기카풀을 붙여넣어 저장하고, 거리로만 매칭 후보를 찾는다(시간은 추후).
  * 이 화면에서만 매칭자를 검색한다. 전화번호는 [번호 보기]로만(기록 남음), 연락은 [알림]으로 그 회원에게만.
+ * [문자](2026-12-13 사용자 지시): 회원별 14일 링크가 담긴 안내 문구를 만들어 관리자 휴대폰 문자 앱에 채워 연다(`PoolSms`, 서버는 보내지 않음).
  */
 export default function WarpPools() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -88,6 +91,7 @@ export default function WarpPools() {
   const [candMsg, setCandMsg] = useState("");
   const [phones, setPhones] = useState<Record<string, string>>({});
   const [notify, setNotify] = useState<NotifyTarget | null>(null);
+  const [smsFor, setSmsFor] = useState<PoolSmsTarget | null>(null);
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [pairs, setPairs] = useState<Pair[] | null>(null);
   const [view, setView] = useState<"groups" | "pairs">("groups");
@@ -276,13 +280,17 @@ export default function WarpPools() {
     loadGroups();
   };
 
-  const PersonActions = ({ k, warpId, userId, label, canMail }: { k: string; warpId: string; userId: string | null; label: string; canMail: boolean }) => (
+  type SmsCtx = Omit<PoolSmsTarget, "label" | "warpId" | "userId">;
+  const PersonActions = ({ k, warpId, userId, label, canMail, sms }: { k: string; warpId: string; userId: string | null; label: string; canMail: boolean; sms?: SmsCtx }) => (
     <span className="flex flex-wrap items-center gap-3 text-sm">
       {phones[k] ? <span className="num font-semibold">{phones[k]}</span> : (
         <button data-block-id="B436" data-block-name="전화번호 보기" className="min-h-0 text-accent underline" onClick={() => showPhone(k, warpId, userId)}>번호 보기</button>
       )}
       {(userId || canMail) && (
         <button data-block-id="B437" data-block-name="이 회원에게 알림" className="min-h-0 font-semibold text-accent underline" onClick={() => setNotify({ userId, warpId, label })}>알림</button>
+      )}
+      {sms && (userId || warpId) && (
+        <button data-block-id="B567" data-block-name="이 회원에게 문자" className="min-h-0 font-semibold text-accent underline" onClick={() => setSmsFor({ ...sms, userId, warpId, label })}>문자</button>
       )}
     </span>
   );
@@ -299,7 +307,7 @@ export default function WarpPools() {
             <a data-block-id="B440" data-block-name="엑셀 내려받기" href="/api/admin/warp-pools?csv=1" className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold">엑셀(CSV) 내려받기</a>
           </div>
         </div>
-        <p className="mt-1 text-sm text-sub">① 워프 목록 붙여넣기 → ② 위치 채우기(주소를 지도 좌표로) → ③ 아래 매칭에서 가능성 높은 쌍 확인 → ④ [번호 보기]·[알림]으로 연결. 모두의카풀 진행 중 정기카풀 글도 함께 매칭돼요. 이 화면에서만 볼 수 있어요.</p>
+        <p className="mt-1 text-sm text-sub">① 워프 목록 붙여넣기 → ② 위치 채우기(주소를 지도 좌표로) → ③ 아래 매칭에서 가능성 높은 쌍 확인 → ④ [번호 보기]·[알림]·[문자]로 연결. 모두의카풀 진행 중 정기카풀 글도 함께 매칭돼요. 이 화면에서만 볼 수 있어요.</p>
         {showPaste && (
           <div className="mt-3">
             <label data-block-id="B445" data-block-name="워프 정기카풀 파일 올리기" className="mb-2 flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-accent bg-accentSoft px-4 py-3 text-sm font-semibold text-accent">
@@ -442,7 +450,8 @@ export default function WarpPools() {
                   <Places p={d} />
                   <p className="text-xs text-sub sm:text-right">출근 {d.timeGo || "-"} · 퇴근 {d.timeBack || "-"}</p>
                 </div>
-                <div className="mt-1"><PersonActions k={`${d.kind}:${d.ref}`} warpId={d.kind === "warp" ? d.warpId : ""} userId={d.userId} label={who(d)} canMail={d.kind === "warp" && !!d.warpId} /></div>
+                <div className="mt-1"><PersonActions k={`${d.kind}:${d.ref}`} warpId={d.kind === "warp" ? d.warpId : ""} userId={d.userId} label={who(d)} canMail={d.kind === "warp" && !!d.warpId}
+                  sms={rs.length === 1 ? { mode: "pair", self: { kind: d.kind, ref: d.ref }, other: { kind: rs[0].kind, ref: rs[0].ref }, chance: rs[0].chance } : { mode: "group", self: { kind: d.kind, ref: d.ref }, count: rs.length, chance: Math.max(0, ...rs.map((x) => x.chance)) }} /></div>
                 <ul className="mt-3 space-y-3 border-l-2 border-mint pl-3">
                   {rs.map((r) => (
                     <li key={`${r.kind}:${r.ref}`} className="grid gap-2 sm:grid-cols-[1fr_220px]">
@@ -456,7 +465,8 @@ export default function WarpPools() {
                         <div className="mt-1"><Places p={r} size="sm" /></div>
                         <p className="mt-0.5 text-xs text-sub">출근 {r.timeGo || "-"} · 퇴근 {r.timeBack || "-"}</p>
                         <Dist m={r} />
-                        <PersonActions k={`${r.kind}:${r.ref}`} warpId={r.kind === "warp" ? r.warpId : ""} userId={r.userId} label={who(r)} canMail={r.kind === "warp" && !!r.warpId} />
+                        <PersonActions k={`${r.kind}:${r.ref}`} warpId={r.kind === "warp" ? r.warpId : ""} userId={r.userId} label={who(r)} canMail={r.kind === "warp" && !!r.warpId}
+                          sms={{ mode: "pair", self: { kind: r.kind, ref: r.ref }, other: { kind: d.kind, ref: d.ref }, chance: r.chance }} />
                       </div>
                       <Score m={r} />
                     </li>
@@ -485,7 +495,8 @@ export default function WarpPools() {
                         <div className="flex flex-wrap items-center gap-1.5 text-sm">{roleChip(p.role)}<span className="num font-semibold">{who(p)}</span>{p.live && liveChip}</div>
                         <div className="mt-1"><Places p={p} size="sm" /></div>
                         <p className="mt-0.5 text-xs text-sub">출근 {p.timeGo || "-"} · 퇴근 {p.timeBack || "-"}</p>
-                        <PersonActions k={`${p.kind}:${p.ref}`} warpId={p.kind === "warp" ? p.warpId : ""} userId={p.userId} label={who(p)} canMail={p.kind === "warp" && !!p.warpId} />
+                        <PersonActions k={`${p.kind}:${p.ref}`} warpId={p.kind === "warp" ? p.warpId : ""} userId={p.userId} label={who(p)} canMail={p.kind === "warp" && !!p.warpId}
+                          sms={{ mode: "pair", self: { kind: p.kind, ref: p.ref }, other: p === d ? { kind: r.kind, ref: r.ref } : { kind: d.kind, ref: d.ref }, chance: r.chance }} />
                       </div>
                     ))}
                   </div>
@@ -536,7 +547,8 @@ export default function WarpPools() {
                         <span className="num font-semibold">{label}</span>
                         {m.live && liveChip}
                         <span className="min-w-0 flex-1 text-xs text-sub" title={m.home}>출발 <b className="text-ink">{m.homeShort}</b>{m.homeArea ? ` (${m.homeArea})` : ""} · 출근 {m.timeGo || "-"} · 퇴근 {m.timeBack || "-"}</span>
-                        <PersonActions k={`warp:${m.ref}`} warpId={m.warpId} userId={m.userId} label={label} canMail={!!m.warpId} />
+                        <PersonActions k={`warp:${m.ref}`} warpId={m.warpId} userId={m.userId} label={label} canMail={!!m.warpId}
+                          sms={{ mode: "workplace", self: { kind: m.kind, ref: m.ref }, count: Math.max(0, w.n - 1) }} />
                       </li>
                     );
                   })}
@@ -613,7 +625,8 @@ export default function WarpPools() {
               <p className="text-xs text-sub">출근 {r.timeGo || "-"} · 퇴근 {r.timeBack || "-"}{!r.geo && (r.tried ? " · 위치 못 찾음" : " · 위치 찾는 중")}</p>
               <div className="mt-1 flex flex-wrap items-center gap-4">
                 <button data-block-id="B442" data-block-name="매칭 후보 찾기" disabled={!r.geo} className="min-h-0 text-sm font-bold text-accent underline disabled:text-sub disabled:no-underline" onClick={() => pickBase(r)}>매칭 후보 찾기</button>
-                <PersonActions k={`w:${r.code}`} warpId={r.warpId} userId={r.userId} label={`${r.warpId}${r.name ? ` · ${r.name}` : ""}`} canMail={r.hasMail && !r.withdrawn} />
+                <PersonActions k={`w:${r.code}`} warpId={r.warpId} userId={r.userId} label={`${r.warpId}${r.name ? ` · ${r.name}` : ""}`} canMail={r.hasMail && !r.withdrawn}
+                  sms={r.withdrawn ? undefined : { mode: "self", self: { kind: "warp", ref: r.code } }} />
               </div>
             </li>
           ))}
@@ -649,7 +662,8 @@ export default function WarpPools() {
                   <div className="mt-1"><Places p={c} size="sm" /></div>
                   <p className="text-xs text-sub">출근 {c.timeGo || "-"} · 퇴근 {c.timeBack || "-"}</p>
                   <div className="mt-1">
-                    <PersonActions k={`${c.kind}:${c.ref}`} warpId={c.kind === "warp" ? c.warpId : ""} userId={c.userId} label={`${c.warpId}${c.name ? ` · ${c.name}` : ""}`} canMail={c.kind === "warp"} />
+                    <PersonActions k={`${c.kind}:${c.ref}`} warpId={c.kind === "warp" ? c.warpId : ""} userId={c.userId} label={`${c.warpId}${c.name ? ` · ${c.name}` : ""}`} canMail={c.kind === "warp"}
+                      sms={{ mode: "pair", self: { kind: c.kind, ref: c.ref }, other: { kind: "warp", ref: base.code } }} />
                   </div>
                 </li>
               ))}
@@ -658,6 +672,7 @@ export default function WarpPools() {
         </div>
       )}
       {notify && <NotifyModal target={notify} onClose={() => setNotify(null)} />}
+      {smsFor && <PoolSms target={smsFor} onClose={() => setSmsFor(null)} />}
       {mapFor && <PairMap driver={mapFor.driver} riders={mapFor.riders} onClose={() => setMapFor(null)} />}
     </section>
   );

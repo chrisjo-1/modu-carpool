@@ -1,5 +1,8 @@
 import { after } from "next/server";
-import { isPhoneBlocked } from "@/lib/contactBlock";
+import { isContactBlocked, isPhoneBlocked } from "@/lib/contactBlock";
+import { ensureAccount, makeLink } from "@/lib/kakao";
+import { poolSmsText, type PoolSmsMode } from "@/lib/poolSms";
+import { privacyNoticeSms } from "@/lib/privacyNotice";
 import { body, clientIp, db, ensureSchema, fail, isAdmin, json, text } from "@/lib/server";
 import { allPoints, candidatesFor, pairGroups, pairList, regionCounts, regionOf, sameAddr, workplaces, type PairSort, type RegionFilter, fillWarpGeo, parseWarpPools, publishWarpPools, publishQueuedWarp, saveWarpPools, shortPlace, unpublishWarpPools } from "@/lib/warpPool";
 
@@ -17,7 +20,50 @@ export const maxDuration = 60;
  * POST {action:"publish", codes, cost, price} / {action:"unpublish", codes} : 고른 것만 정기카풀 글로 올리기·내리기
  * POST {action:"geo"}          : 위치 못 찾은 글 채우기(한 번에 약 40초)
  * POST {action:"phone", warpId|userId} : 전화번호 보기(관리자 화면에서만, phone_view_log 기록)
+ * POST {action:"sms", warpId|userId, self?:{kind,ref}, mode:pair|group|workplace|self, other?:{kind,ref}, chance?, count?}
+ *      : 문자 문구 만들기(2026-12-13 사용자 지시). 회원별 14일 링크(kakao_links 'match-invite', 상대 글 → 없으면 본인 글 → 없으면 앱 첫 화면)와
+ *        문구·전화번호를 돌려준다. 실제 발송은 관리자가 휴대폰 문자 앱에서. 계정 없는 워프 회원은 임시 계정(ensureAccount), 연락 금지·워프 탈퇴는 거절.
  */
+const UUID = /^[0-9a-f-]{36}$/i;
+type PointRef = { kind: "warp" | "post"; ref: string };
+const pointRef = (v: unknown): PointRef | null => {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const kind = o.kind === "post" ? "post" : o.kind === "warp" ? "warp" : null;
+  const ref = text(o.ref, 40);
+  if (!kind || !ref || (kind === "post" && !UUID.test(ref))) return null;
+  return { kind, ref };
+};
+/** 그 지점의 역할·짧은 경로·열 수 있는 글(워프 행은 정기카풀로 올린 글이 있을 때만) */
+async function pointInfo(p: PointRef | null): Promise<{ role: "driver" | "rider"; route: string; postId: string } | null> {
+  if (!p) return null;
+  const sql = db();
+  if (p.kind === "post") {
+    const r = await sql`select role, origin, dest, status from posts where id = ${p.ref}`;
+    if (!r.length) return null;
+    return { role: r[0].role === "driver" ? "driver" : "rider", route: `${r[0].origin} → ${r[0].dest}`, postId: r[0].status !== "closed" ? p.ref : "" };
+  }
+  const r = await sql`select w.role, w.home, w.work, w.post_id, p.status from warp_pools w left join posts p on p.id = w.post_id where w.code = ${p.ref}`;
+  if (!r.length) return null;
+  const home = shortPlace(String(r[0].home));
+  const work = r[0].work ? shortPlace(String(r[0].work)) : "";
+  return { role: r[0].role === "driver" ? "driver" : "rider", route: work ? `${home} → ${work}` : home, postId: r[0].post_id && r[0].status && r[0].status !== "closed" ? String(r[0].post_id) : "" };
+}
+async function phoneFor(warpId: string, userId: string): Promise<{ phone: string; error?: string }> {
+  const sql = db();
+  let phone = "";
+  if (warpId) {
+    const l = await sql`select phone, withdrawn from legacy_members where upper(warp_id) = ${warpId} limit 1`;
+    if (l[0]?.withdrawn) return { phone: "", error: "워프 탈퇴 회원이라 번호가 없어요." };
+    phone = String(l[0]?.phone ?? "");
+  }
+  if (!phone && userId) {
+    const u = await sql`select contact, contact_type from users where id = ${userId} and withdrawn_at is null`;
+    if (u[0] && /^0\d{8,10}$|^01\d-?\d{3,4}-?\d{4}$/.test(String(u[0].contact).replace(/\s/g, ""))) phone = String(u[0].contact);
+  }
+  if (phone && (await isPhoneBlocked(phone))) return { phone: "", error: "연락 금지로 지정된 회원이에요." };
+  return { phone };
+}
 export async function GET(req: Request) {
   if (!(await isAdmin())) return json({ error: "관리자 로그인이 필요합니다." }, 401);
   try {
@@ -160,19 +206,34 @@ export async function POST(req: Request) {
     if (b.action === "phone") {
       const warpId = text(b.warpId, 12).toUpperCase();
       const userId = text(b.userId, 40);
-      let phone = "";
-      if (warpId) {
-        const l = await sql`select phone, withdrawn from legacy_members where upper(warp_id) = ${warpId} limit 1`;
-        if (l[0]?.withdrawn) return json({ error: "워프 탈퇴 회원이라 번호가 없어요." }, 400);
-        phone = String(l[0]?.phone ?? "");
-      }
-      if (!phone && userId) {
-        const u = await sql`select contact, contact_type from users where id = ${userId} and withdrawn_at is null`;
-        if (u[0] && /^0\d{8,10}$|^01\d-?\d{3,4}-?\d{4}$/.test(String(u[0].contact).replace(/\s/g, ""))) phone = String(u[0].contact);
-      }
-      if (phone && (await isPhoneBlocked(phone))) return json({ error: "연락 금지로 지정된 회원이에요." }, 403);
+      const ph = await phoneFor(warpId, userId);
+      if (ph.error) return json({ error: ph.error }, ph.error.startsWith("연락 금지") ? 403 : 400);
       await sql`insert into phone_view_log (kind, ref, ip) values (${warpId ? "warp" : "user"}, ${warpId || userId}, ${clientIp(req)})`;
-      return json({ ok: true, phone: phone || "" });
+      return json({ ok: true, phone: ph.phone || "" });
+    }
+    if (b.action === "sms") {
+      const warpId = text(b.warpId, 12).toUpperCase();
+      let userId = UUID.test(text(b.userId, 40)) ? text(b.userId, 40) : "";
+      const mode: PoolSmsMode = b.mode === "pair" || b.mode === "group" || b.mode === "workplace" ? b.mode : "self";
+      const ph = await phoneFor(warpId, userId);
+      if (ph.error) return json({ error: ph.error }, ph.error.startsWith("연락 금지") ? 403 : 400);
+      if (!ph.phone) return json({ error: "전화번호가 없어서 문자를 보낼 수 없어요. [알림]으로 연락해 주세요." }, 400);
+      if (await isContactBlocked(userId || null, warpId)) return json({ error: "연락 금지로 지정된 회원이에요. 문자를 보내지 않아요." }, 403);
+      if (!userId && warpId) {
+        const acc = await ensureAccount(warpId);
+        if (!acc) return json({ error: "워프 탈퇴 회원이거나 명단에 없어서 링크를 만들 수 없어요." }, 400);
+        userId = acc.userId;
+      }
+      if (!userId) return json({ error: "보낼 회원을 찾을 수 없어요." }, 400);
+      const [other, self] = await Promise.all([mode === "pair" ? pointInfo(pointRef(b.other)) : Promise.resolve(null), pointInfo(pointRef(b.self))]);
+      if (mode === "pair" && !other) return json({ error: "상대 정기카풀을 찾지 못했어요. 목록을 새로 불러와 주세요." }, 404);
+      const openId = other?.postId || self?.postId || "";
+      const prev = await sql`select max(created_at) as at from kakao_links where user_id = ${userId} and template_key = 'match-invite'`;
+      const link = await makeLink(userId, warpId, "match-invite", openId ? `p:${openId}` : "");
+      const otherRole = other?.role ?? (self ? (self.role === "driver" ? "rider" : "driver") : undefined);
+      const smsText = poolSmsText({ mode, otherRole, route: other?.route, chance: Number(b.chance), count: Number(b.count), opensPost: !!openId, link }, privacyNoticeSms());
+      await sql`insert into phone_view_log (kind, ref, ip) values (${warpId ? "warp" : "user"}, ${warpId || userId}, ${clientIp(req)})`;
+      return json({ ok: true, phone: ph.phone.replace(/[\s.-]/g, ""), text: smsText, link, opensPost: !!openId, lastSent: prev[0]?.at ? new Date(prev[0].at).toISOString() : null });
     }
     return json({ error: "알 수 없는 요청이에요." }, 400);
   } catch (e) {
