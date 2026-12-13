@@ -55,6 +55,15 @@ export async function GET(req: Request) {
           from legacy_members l join users u on u.id = l.matched_user
           where l.matched_user is not null and not u.test order by l.warp_id limit ${LIMIT}`;
         break;
+      case "withdrawn":
+        // 탈퇴한 회원(개인정보는 이미 지워져 이메일·가입·탈퇴 시각·유형만). 유형은 워프 명단 연결 기준.
+        rows = await sql`select u.member_code, u.email, u.created_at, u.withdrawn_at, u.last_seen, u.role_pref,
+            case when exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no like '신워프%') then '신워프'
+                 when exists (select 1 from legacy_members l where l.matched_user = u.id) then '구워프' else '직접 가입' end as type,
+            (select count(*)::int from posts p where p.user_id = u.id) as posts,
+            (u.last_seen is null and u.pw_reset_required) as unused
+          from users u where not u.test and u.withdrawn_at is not null order by u.withdrawn_at desc limit ${LIMIT}`;
+        break;
       default:
         return json({ error: "알 수 없는 항목입니다." }, 400);
     }

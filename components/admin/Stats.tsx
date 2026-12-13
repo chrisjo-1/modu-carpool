@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type Series = Record<"signups" | "posts" | "requests" | "accepted" | "messages" | "attend", number[]>;
-type Data = { days: string[]; series: Series; totals: Record<string, number> };
+type Series = Record<"leaves" | "signups" | "posts" | "requests" | "accepted" | "messages" | "attend", number[]>;
+type LeaveType = { type: string; total: number; last30: number; unused: number; used: number; with_post: number; driver: number; rider: number; within7: number };
+type Data = { days: string[]; series: Series; totals: Record<string, number>; leaveTypes?: LeaveType[] };
+const TYPE_LABEL: Record<string, string> = { nw: "신워프", ow: "구워프", new: "직접 가입" };
 
 const CHARTS: [keyof Series, string][] = [
+  ["leaves", "탈퇴"],
   ["signups", "신규 가입"],
   ["posts", "새 카풀 글"],
   ["requests", "카풀 신청"],
@@ -21,6 +24,7 @@ const TILES: [string, string][] = [
   ["alerts", "경로 알림 등록"],
   ["marketing", "마케팅 수신 동의"],
   ["legacy", "워프에서 이전"],
+  ["withdrawn", "탈퇴 회원"],
 ];
 const ACCENT = "#2F6BFF";
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
@@ -95,6 +99,7 @@ const COLS: Record<string, Col[]> = {
   live: [["member_code", "작성자"], ["role", "역할", (v) => ROLE[String(v)] ?? txt(v)], ["origin", "출발지"], ["dest", "도착지"], ["depart_at", "출발", (v, r) => (r.regular ? `${txt(r.days)} ${txt(r.time_go)} (정기)` : when(v))]],
   accepted: [["requester", "신청자"], ["owner", "글 작성자"], ["origin", "출발지"], ["dest", "도착지"], ["created_at", "신청", when]],
   alerts: [["member_code", "고유코드"], ["email", "이메일"], ["label", "알림 이름"], ["want", "조건", (v) => WANT[String(v)] ?? txt(v)], ["created_at", "등록", when]],
+  withdrawn: [["member_code", "고유코드"], ["email", "이메일"], ["type", "유형"], ["created_at", "가입", when], ["withdrawn_at", "탈퇴", when], ["last_seen", "마지막 접속", when], ["role_pref", "역할", (v) => ROLE[String(v)] ?? "—"], ["posts", "글 수"], ["unused", "구분", (v) => (v ? "안 쓴 임시 계정" : "이용한 회원")]],
   legacy: [["warp_id", "워프 번호"], ["name", "이름"], ["status", "상태"], ["match_status", "대조", txt], ["member_code", "모두의카풀 고유코드"], ["email", "이메일"]],
 };
 
@@ -196,6 +201,25 @@ export default function AdminStats() {
           err={detailErr}
           onClose={closeDetail}
         />
+      )}
+      {d.leaveTypes && d.leaveTypes.length > 0 && (
+        <section data-block-id="C492" data-block-name="탈퇴 회원 유형" className="rounded-2xl bg-white p-4 shadow-card">
+          <p className="text-[15px] font-semibold text-ink">어떤 회원이 탈퇴했나요 <span className="num text-sub">전체 {fmt(d.totals.withdrawn ?? 0)}명</span></p>
+          <p className="mt-1 text-[12px] text-sub">유형은 워프 명단 연결 기준 · &apos;안 쓴 임시 계정&apos;은 비밀번호 설정·접속 없이 정리된 계정이라 실제 이탈과 구분해서 보세요.</p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-right text-[13px]">
+              <thead className="text-sub"><tr><th className="py-1 text-left font-normal">유형</th><th className="font-normal">탈퇴</th><th className="font-normal">최근 30일</th><th className="font-normal">이용한 회원</th><th className="font-normal">안 쓴 임시</th><th className="font-normal">글 올림</th><th className="font-normal">운전자</th><th className="font-normal">탑승자</th><th className="font-normal">7일 안 탈퇴</th></tr></thead>
+              <tbody className="num">
+                {d.leaveTypes.map((r) => (
+                  <tr key={r.type} className="border-t border-line">
+                    <td className="py-1 text-left">{TYPE_LABEL[r.type] ?? r.type}</td>
+                    <td>{fmt(r.total)}</td><td>{fmt(r.last30)}</td><td>{fmt(r.used)}</td><td>{fmt(r.unused)}</td><td>{fmt(r.with_post)}</td><td>{fmt(r.driver)}</td><td>{fmt(r.rider)}</td><td>{fmt(r.within7)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
       <div className="flex items-center justify-between">
         <p className="text-[13px] text-sub">최근 30일 · 한국 시간 · 테스트 회원 제외</p>

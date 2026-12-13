@@ -10,7 +10,7 @@ export async function GET() {
     await ensureSchema();
     const sql = db();
     const since = new Date(Date.now() - DAYS * 86400000).toISOString();
-    const [signups, posts, requests, accepted, messages, attend, totals] = await Promise.all([
+    const [signups, posts, requests, accepted, messages, attend, totals, leaves, leaveTypes] = await Promise.all([
       sql`select to_char((created_at at time zone 'Asia/Seoul')::date, 'YYYY-MM-DD') as day, count(*)::int as n
           from users where not test and created_at >= ${since} group by 1`,
       sql`select to_char((p.created_at at time zone 'Asia/Seoul')::date, 'YYYY-MM-DD') as day, count(*)::int as n
@@ -34,6 +34,21 @@ export async function GET() {
           (select count(distinct user_id)::int from push_subs) as push,
           (select count(*)::int from route_alerts a join users u on u.id = a.user_id where not u.test) as alerts,
           (select count(*)::int from legacy_members l join users u on u.id = l.matched_user where not u.test) as legacy`,
+      sql`select to_char((withdrawn_at at time zone 'Asia/Seoul')::date, 'YYYY-MM-DD') as day, count(*)::int as n
+          from users where not test and withdrawn_at is not null and withdrawn_at >= ${since} group by 1`,
+      sql`select
+          case when exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no like '신워프%') then 'nw'
+               when exists (select 1 from legacy_members l where l.matched_user = u.id) then 'ow'
+               else 'new' end as type,
+          count(*)::int as total,
+          count(*) filter (where u.withdrawn_at >= now() - interval '30 days')::int as last30,
+          count(*) filter (where u.last_seen is null and u.pw_reset_required)::int as unused,
+          count(*) filter (where u.last_seen is not null or not u.pw_reset_required)::int as used,
+          count(*) filter (where exists (select 1 from posts p where p.user_id = u.id))::int as with_post,
+          count(*) filter (where u.role_pref = 'driver')::int as driver,
+          count(*) filter (where u.role_pref = 'rider')::int as rider,
+          count(*) filter (where u.last_seen is not null and u.withdrawn_at - u.created_at < interval '7 days')::int as within7
+        from users u where not u.test and u.withdrawn_at is not null group by 1`,
     ]);
     // 오늘까지 30일 날짜 축(한국 시간)
     const days: string[] = [];
@@ -44,8 +59,9 @@ export async function GET() {
     };
     return json({
       days,
-      series: { signups: fill(signups), posts: fill(posts), requests: fill(requests), accepted: fill(accepted), messages: fill(messages), attend: fill(attend) },
-      totals: totals[0],
+      series: { leaves: fill(leaves), signups: fill(signups), posts: fill(posts), requests: fill(requests), accepted: fill(accepted), messages: fill(messages), attend: fill(attend) },
+      totals: { ...totals[0], withdrawn: leaveTypes.reduce((a, r) => a + Number(r.total), 0) },
+      leaveTypes,
     });
   } catch (e) {
     return fail(e);
