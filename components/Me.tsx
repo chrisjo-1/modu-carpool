@@ -43,8 +43,8 @@ const FOLD_KEY = "modu.me.open"; // 내 정보에서 펼쳐 둔 칸(이 기기)
  * 운전자(역할 운전자 또는 차량번호 있음)는 차량번호·차량 사진도 센다(운전자 브론즈 배지 조건과 같음).
  * 알림은 이 기기가 지원할 때만 센다.
  */
-function ProfileDone({ user, hasCommute, pushState, onFix }: { user: User; hasCommute: boolean; pushState: string; onFix: (k: string) => void }) {
-  const t = useT();
+/** 프로필 완성도 항목(버튼의 채움 %와 아래 체크 목록이 같은 계산을 쓴다) */
+function profileItems(user: User, hasCommute: boolean, pushState: string, t: (s: string) => string) {
   const driver = user.rolePref === "driver" || !!user.carNo;
   const items: { k: string; label: string; ok: boolean }[] = [
     { k: "photo", label: t("프로필 사진"), ok: !!user.photo },
@@ -55,15 +55,20 @@ function ProfileDone({ user, hasCommute, pushState, onFix }: { user: User; hasCo
     ...(pushState === "on" || pushState === "off" || pushState === "disabled" ? [{ k: "push", label: t("알림 켜기"), ok: pushState === "on" }] : []),
   ];
   const done = items.filter((x) => x.ok).length;
+  return { driver, items, done, pct: items.length ? Math.round((100 * done) / items.length) : 100 };
+}
+
+/**
+ * 프로필 완성도(2026-11-29 사용자 지시): 받아 둔 내 정보로만 계산(추가 요청 없음). 다 채우면 숨긴다.
+ * 2026-12-13 사용자 지시로 %는 [프로필 수정] 버튼 채움에 표시하고, 이 칸은 빈 항목 안내만 남긴다.
+ */
+function ProfileDone({ user, hasCommute, pushState, onFix }: { user: User; hasCommute: boolean; pushState: string; onFix: (k: string) => void }) {
+  const t = useT();
+  const { driver, items, done } = profileItems(user, hasCommute, pushState, t);
   if (done === items.length) return null;
-  const pct = Math.round((100 * done) / items.length);
   return (
     <div data-block-id="C465" data-block-name="프로필 완성도" className="space-y-2 rounded-xl bg-bg px-4 py-3">
-      <div className="flex items-baseline justify-between">
-        <span className="text-[14px] font-semibold text-ink">{t("프로필 완성도")}</span>
-        <b className="num text-[18px] text-accent">{pct}%</b>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-accent motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${pct}%` }} /></div>
+      <span className="text-[14px] font-semibold text-ink">{t("아직 비어 있는 항목")}</span>
       <ul className="flex flex-wrap gap-1.5 pt-0.5">
         {items.map((x) => (
           <li key={x.k}>
@@ -282,6 +287,7 @@ export default function Me({
   };
 
   const needProfile = !!user && (!user.photo || !user.contact || !user.contactType || !user.gender);
+  const prof = { pct: user ? profileItems(user, !!regular, push.state, t).pct : 100 };
   useEffect(() => {
     // 필수 칸(연락 방법·성별)이 비어 있으면 프로필 수정 칸을 펼쳐 둔다.
     if (user && (!user.contact || !user.contactType || !user.gender)) setEditOpen(true);
@@ -345,8 +351,9 @@ export default function Me({
               setEditOpen(true);
             }} />
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" data-block-id="B403" data-block-name="프로필 수정 펼치기" aria-expanded={editOpen} aria-controls="profile-edit" onClick={() => setEditOpen((v) => !v)} className={`rounded-xl border px-3 py-3 text-[15px] font-semibold ${editOpen ? "border-accent bg-accentSoft text-accent" : "border-line bg-white text-ink"}`}>
-                {editOpen ? t("수정 닫기") : t("프로필 수정")}
+              <button type="button" data-block-id="B403" data-block-name="프로필 수정 펼치기" aria-expanded={editOpen} aria-controls="profile-edit" onClick={() => setEditOpen((v) => !v)} className={`relative overflow-hidden rounded-xl border px-3 py-3 text-[15px] font-semibold ${editOpen ? "border-accent bg-accentSoft text-accent" : "border-line bg-white text-ink"}`}>
+                {!editOpen && prof.pct < 100 && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/20 motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${prof.pct}%` }} />}
+                <span className="relative">{editOpen ? t("수정 닫기") : prof.pct < 100 ? `${t("프로필 수정")} · ${prof.pct}%` : t("프로필 수정")}</span>
               </button>
               <button type="button" data-block-id="B050" data-block-name="내 프로필" onClick={() => onProfile(user.id)} className="rounded-xl border border-line bg-white px-3 py-3 text-[15px] font-semibold text-ink">
                 {t("별점 · 지난 카풀")}
