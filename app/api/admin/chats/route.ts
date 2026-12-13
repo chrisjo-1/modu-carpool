@@ -88,7 +88,7 @@ export async function POST(req: Request) {
     await sql`insert into chat_access_log (request_id, reason, ip) values (${requestId}, ${reason}, ${clientIp(req)})`;
     const r = rq[0];
     const msgs = await sql`select m.id, m.user_id, m.body, (m.image <> '') as has_image, m.created_at, u.name
-      from messages m join users u on u.id = m.user_id where m.request_id = ${requestId} order by m.created_at, m.id limit 1000`;
+      from messages m join users u on u.id = m.user_id where m.request_id = ${requestId} order by m.id limit 1000`;
     const cons = await sql`select version, status, terms, driver_signed_at, rider_signed_at, ended_at, created_at from contracts where request_id = ${requestId} order by version desc limit 10`;
     return json({
       contracts: cons.map((c) => ({

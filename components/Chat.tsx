@@ -472,7 +472,7 @@ export function ChatRoom({
       const image = await shrinkPhoto(file);
       const r = await api<{ id: number }>("/api/messages", "POST", { requestId: thread.id, body: "", image });
       if (!r.ok) return toast(t(r.error));
-      setMsgs((m) => [...m, { id: r.data.id, mine: true, body: "", image, at: Date.now() }]);
+      setMsgs((m) => [...m.filter((x) => x.id !== r.data.id), { id: r.data.id, mine: true, body: "", image, at: Date.now() }].sort((a, b) => a.id - b.id));
     } catch {
       toast(t("사진을 불러오지 못했어요."));
     } finally {
@@ -494,18 +494,34 @@ export function ChatRoom({
   const mineUnread = new Set(otherUnread > 0 ? msgs.filter((m) => m.mine).slice(-otherUnread).map((m) => m.id) : []);
   const nudgeLocked = nudgedAt != null && Date.now() - nudgedAt < 6 * 3600_000;
 
+  // 보내기: 한 번에 하나씩 순서대로(두 요청이 동시에 나가면 서버에 들어간 순서가 뒤바뀌어 말이 뒤섞임).
+  // 입력칸은 보내자마자 비우고(보내는 동안 이어서 쓰던 글이 응답 뒤 지워지던 문제), 실패하면 되돌린다.
+  // 글자는 상태가 아니라 입력칸의 실제 값에서 읽는다(한글 입력 중 마지막 글자가 상태에 늦게 반영돼 잘리던 문제).
+  const inputRef = useRef<HTMLInputElement>(null);
+  const sendLock = useRef(false);
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    const body = text.trim();
+    if (sendLock.current) return;
+    const body = (inputRef.current?.value ?? text).trim();
     if (!body) return;
+    sendLock.current = true;
     setBusy(true);
-    const r = await api("/api/messages", "POST", { requestId: thread.id, body });
-    setBusy(false);
-    if (!r.ok) return toast(t(r.error));
     setText("");
+    if (inputRef.current) inputRef.current.value = "";
+    const r = await api("/api/messages", "POST", { requestId: thread.id, body });
+    sendLock.current = false;
+    setBusy(false);
+    if (!r.ok) {
+      // 그 사이 새로 쓴 글이 없을 때만 보내지 못한 글을 되돌린다
+      if (!(inputRef.current?.value ?? "")) {
+        setText(body);
+        if (inputRef.current) inputRef.current.value = body;
+      }
+      return toast(t(r.error));
+    }
     activeAt.current = Date.now();
     const sentId = (r.data as { id?: number }).id ?? Date.now();
-    setMsgs((m) => [...m, { id: sentId, mine: true, body, at: Date.now() }]);
+    setMsgs((m) => [...m.filter((x) => x.id !== sentId), { id: sentId, mine: true, body, at: Date.now() }].sort((a, b) => a.id - b.id));
   };
 
   return (
@@ -653,8 +669,8 @@ export function ChatRoom({
         <form onSubmit={send} className="sticky bottom-0 flex gap-2 bg-surface pt-2">
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => sendPhoto(e.target.files?.[0])} />
           <button type="button" data-block-id="B034" data-block-name="사진 보내기" aria-label={t("사진 보내기")} disabled={busy} className="grid shrink-0 place-items-center rounded-xl border border-line px-3 text-sub disabled:opacity-40" onClick={() => fileRef.current?.click()}>{Icon.image(1.6)}</button>
-          <input data-block-id="F030" className={field} maxLength={500} placeholder={t("메시지 입력")} aria-label={t("메시지 입력")} value={text} onChange={(e) => { setText(e.target.value); activeAt.current = Date.now(); }} />
-          <button data-block-id="B030" data-block-name="전송" disabled={busy || !text.trim()} className="shrink-0 rounded-xl bg-accent px-5 font-semibold text-white disabled:opacity-40">{t("전송")}</button>
+          <input ref={inputRef} data-block-id="F030" className={field} maxLength={500} placeholder={t("메시지 입력")} aria-label={t("메시지 입력")} value={text} onChange={(e) => { setText(e.target.value); activeAt.current = Date.now(); }} />
+          <button data-block-id="B030" data-block-name="전송" disabled={!text.trim()} className="shrink-0 rounded-xl bg-accent px-5 font-semibold text-white disabled:opacity-40">{t("전송")}</button>
         </form>
       </div>
     </Sheet>

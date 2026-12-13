@@ -10,7 +10,7 @@ const CSTATUS: Record<string, string> = { proposed: "동의 대기", signed: "�
 type Log = { id: string; requestId: string; reason: string; ip: string; at: number; route: string; people: string };
 
 const input = "w-full rounded-xl border border-line bg-white px-4 py-2.5 text-[15px]";
-const when = (ms: number) => new Date(ms).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = (ms: number) => new Date(ms).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const STATUS: Record<string, string> = { pending: "대기", accepted: "수락", declined: "거절", cancelled: "취소" };
 const REASONS = ["매너·안전 점검", "분쟁 문의 확인", "신고 확인", "비용 문제 확인"];
 const who = (p: Person) => `${p.name || "-"}${p.code ? ` (${p.code})` : ""}`;
@@ -185,21 +185,52 @@ export default function AdminChats() {
                     ))}
                   </details>
                 )}
-                {opened.first && (
-                  <div className="rounded-xl bg-accentSoft px-3 py-2 text-[14px]">
-                    <p className="text-[12px] text-sub">신청 메시지 · {when(opened.firstAt)}</p>
-                    <p className="whitespace-pre-wrap break-words">{opened.first}</p>
-                  </div>
-                )}
-                {opened.messages.length === 0 && <p className="py-6 text-center text-sub">주고받은 메시지가 없습니다.</p>}
-                {opened.messages.map((m) => (
-                  <div key={m.id} data-block-id="C413" data-block-name="채팅 메시지" className={`rounded-xl px-3 py-2 text-[14px] ${m.from === "owner" ? "bg-bg" : "border border-line"}`}>
-                    <p className="text-[12px] text-sub">
-                      <span className="font-semibold text-ink">{m.name || "-"}</span> · {m.from === "owner" ? "글쓴이" : m.from === "applicant" ? "신청자" : "기타"} · {when(m.at)}
-                    </p>
-                    <p className="whitespace-pre-wrap break-words">{m.body}{m.hasImage && <span className="text-sub"> [사진]</span>}</p>
-                  </div>
-                ))}
+                {(() => {
+                  // 당사자 화면처럼: 신청자는 왼쪽(회색), 글쓴이는 오른쪽(파랑). 신청 메시지가 첫 말풍선.
+                  type Row = { key: string; from: string; name: string; body: string; at: number; image: boolean; first?: boolean };
+                  const rows: Row[] = [];
+                  const nameOf = (f: string) => opened.messages.find((x) => x.from === f && x.name)?.name || (f === "owner" ? "글쓴이" : "신청자");
+                  if (opened.first) rows.push({ key: "first", from: "applicant", name: nameOf("applicant"), body: opened.first, at: opened.firstAt, image: false, first: true });
+                  for (const m of opened.messages) rows.push({ key: m.id, from: m.from, name: m.name || nameOf(m.from), body: m.body, at: m.at, image: m.hasImage });
+                  if (rows.length === 0) return <p className="py-6 text-center text-sub">주고받은 메시지가 없습니다.</p>;
+                  const kst = (ms: number) => new Date(ms + 9 * 3600_000).toISOString();
+                  const dayKey = (ms: number) => kst(ms).slice(0, 10);
+                  const minKey = (ms: number) => kst(ms).slice(0, 16);
+                  const clock = (ms: number) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
+                  const dateLine = (ms: number) => new Date(ms).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long", timeZone: "Asia/Seoul" });
+                  return (
+                    <div data-block-id="C413" data-block-name="채팅 화면(당사자 시점)" className="space-y-2 rounded-2xl bg-white p-3">
+                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                        <span className="rounded-full bg-bg px-2.5 py-1 font-semibold text-ink">← 신청자 · {nameOf("applicant")}</span>
+                        <span className="rounded-full bg-accentSoft px-2.5 py-1 font-semibold text-accent">글쓴이 · {nameOf("owner")} →</span>
+                      </div>
+                      {rows.map((m, i) => {
+                        const prev = rows[i - 1];
+                        const next = rows[i + 1];
+                        const right = m.from === "owner";
+                        const newDay = !prev || dayKey(prev.at) !== dayKey(m.at);
+                        const newSpeaker = !prev || prev.from !== m.from || newDay;
+                        const showTime = !next || next.from !== m.from || minKey(next.at) !== minKey(m.at);
+                        const time = showTime && <time className="num shrink-0 pb-0.5 text-[11px] text-sub" title={when(m.at)}>{clock(m.at)}</time>;
+                        return (
+                          <div key={m.key}>
+                            {newDay && (
+                              <p className="my-2 flex items-center gap-3 text-[12px] text-sub before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{dateLine(m.at)}</p>
+                            )}
+                            {newSpeaker && <p className={`mb-0.5 mt-1 text-[11px] text-sub ${right ? "text-right" : "text-left"}`}>{m.name}{m.first ? " · 신청 메시지" : ""}</p>}
+                            <div className={`flex items-end gap-1.5 ${right ? "justify-end" : "justify-start"}`}>
+                              {right && time}
+                              <p className={`max-w-[75%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14px] ${right ? "bg-accent text-white" : "bg-bg text-ink"}`}>
+                                {m.body}{m.image && <span className={m.body ? "opacity-70" : ""}>{m.body ? " " : ""}[사진]</span>}
+                              </p>
+                              {!right && time}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
