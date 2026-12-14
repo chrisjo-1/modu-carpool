@@ -1,7 +1,7 @@
 import { logOps } from "@/lib/opsLog";
 import { driverTier } from "@/lib/types";
 import { sendSuspendMail } from "@/lib/mail";
-import { authEnabled, body, carPhotoUrl, checkAdminPassword, clearCookie, clientIp, db, ensureSchema, fail, hasDb, isAdmin, isUuid, json, photoUrl, setAdminSession, setUserSession, text } from "@/lib/server";
+import { authEnabled, body, carPhotoUrl, checkAdminPassword, clearCookie, clientIp, db, ensureSchema, fail, hasDb, isAdmin, isUuid, json, photoUrl, refreshAdminSession, setAdminSession, setUserSession, text } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,7 @@ const denied = () => json({ error: "관리자 로그인이 필요합니다." }, 
 /** 현황, 최근 글, 회원 목록(?q= 로 이메일·닉네임 검색) */
 export async function GET(req: Request) {
   if (!(await isAdmin())) return json({ admin: false });
+  await refreshAdminSession().catch(() => {});
   if (!hasDb()) return json({ admin: true, db: false, stats: null, posts: [], users: [], reports: [], blocks: [] });
   // 워프 이전 기록 수정 내역(?legacyLog=회원ID)
   const logFor = new URL(req.url).searchParams.get("legacyLog");
@@ -208,7 +209,7 @@ export async function POST(req: Request) {
   const ok = checkAdminPassword(typeof b.password === "string" ? b.password : "");
   await record?.(ok).catch((e) => console.error("[admin]", e));
   if (!ok) return json({ error: "비밀번호가 맞지 않습니다." }, 401);
-  await setAdminSession();
+  await setAdminSession(b.remember === true);
   return json({ ok: true });
 }
 

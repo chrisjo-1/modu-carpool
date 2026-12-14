@@ -969,7 +969,16 @@ async function readCookie(name: string): Promise<Record<string, unknown> | null>
 }
 
 export const setUserSession = (id: string) => setCookie(USER_COOKIE, { sub: id, role: "user" }, 60 * 60 * 24 * 30);
-export const setAdminSession = () => setCookie(ADMIN_COOKIE, { role: "admin" }, 60 * 60 * 8);
+/** 관리자 로그인 유지. remember(이 기기 기억하기)이면 90일, 아니면 8시간. 기억한 기기는 쓸 때마다 늘려 준다(refreshAdminSession). */
+export const ADMIN_REMEMBER_SEC = 60 * 60 * 24 * 90;
+export const setAdminSession = (remember = false) =>
+  setCookie(ADMIN_COOKIE, remember ? { role: "admin", rm: "1" } : { role: "admin" }, remember ? ADMIN_REMEMBER_SEC : 60 * 60 * 8);
+/** 기억한 기기의 관리자 로그인이 7일 넘게 지났으면 90일로 다시 늘린다(자주 쓰는 폰은 계속 로그인 상태). */
+export async function refreshAdminSession() {
+  const p = await readCookie(ADMIN_COOKIE);
+  if (!p || p.role !== "admin" || p.rm !== "1") return;
+  if (typeof p.iat === "number" && Date.now() / 1000 - p.iat > 60 * 60 * 24 * 7) await setAdminSession(true);
+}
 export async function clearCookie(which: "user" | "admin") {
   (await cookies()).delete(which === "user" ? USER_COOKIE : ADMIN_COOKIE);
 }

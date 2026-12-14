@@ -133,6 +133,7 @@ const call = (method: string, url: string, data?: unknown) =>
 export default function Admin() {
   const [state, setState] = useState<"loading" | "gate" | "in">("loading");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [msg, setMsg] = useState("");
   const [info, setInfo] = useState<Info | null>(null);
   const [tab, setTab] = useState<TabId>("posts");
@@ -159,6 +160,13 @@ export default function Admin() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+  // 이 기기 기억하기: 지난 선택을 따르고, 처음이면 휴대폰(터치 화면)만 켠다
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("modu.adminRemember");
+      setRemember(v === null ? window.matchMedia("(pointer: coarse)").matches : v === "1");
+    } catch {}
+  }, []);
   /** 회원 필터를 바꾸고 다시 불러온다 */
   const setFilter = (patch: Partial<UserFilter>, query = q) => {
     const next = { ...filterRef.current, ...patch };
@@ -170,7 +178,8 @@ export default function Admin() {
   const login = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg("");
-    const res = await call("POST", "/api/admin", { password });
+    const res = await call("POST", "/api/admin", { password, remember });
+    try { localStorage.setItem("modu.adminRemember", remember ? "1" : "0"); } catch {}
     if (!res.ok) return setMsg((await res.json()).error ?? "실패");
     setPassword("");
     refresh();
@@ -242,6 +251,10 @@ export default function Admin() {
           <label className="block text-sm text-sub">
             관리자 비밀번호
             <input className={`${input} mt-1 py-3`} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-sub" data-block-id="F476" data-block-name="관리자 이 기기 기억하기">
+            <input type="checkbox" className="h-4 w-4" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            이 기기에서 자동 로그인 (90일, 내 폰만 켜 주세요)
           </label>
           {msg && <p role="alert" className="text-sm text-warn">{msg}</p>}
           <button className="w-full rounded-xl bg-accent py-3 font-semibold text-white">들어가기</button>
