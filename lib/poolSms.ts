@@ -31,11 +31,11 @@ export function poolSmsText(i: PoolSmsInput, tail = ""): string {
   const route = String(i.route ?? "").slice(0, 80);
   let body: string;
   if (i.mode === "pair") {
-    const inside = [route, chance ? `매칭 ${chance}%` : ""].filter(Boolean).join(", ");
-    body = `회원님 출퇴근 길과 같은 방향의 ${roleWord(i.otherRole)}가 있어요${inside ? `(${inside})` : ""}. `
+    // 2026-12-16 사용자 지시: 문자에는 매칭 확률(%)을 쓰지 않고 '비슷한 경로' 표현만 쓴다.
+    body = `회원님 출퇴근 길과 비슷한 경로의 ${roleWord(i.otherRole)}가 있어요${route ? `(${route})` : ""}. `
       + (i.opensPost ? "아래 링크로 들어와 확인하고 신청해 보세요." : "아래 링크로 들어와 출퇴근 카풀을 올려 두시면 운영팀이 연결을 도와드려요.");
   } else if (i.mode === "group") {
-    body = `회원님 출퇴근 길과 같은 방향의 ${roleWord(i.otherRole)}가 ${count ? `${count}명 ` : ""}있어요${chance ? `(가장 높은 매칭 ${chance}%)` : ""}. `
+    body = `회원님 출퇴근 길과 비슷한 경로의 ${roleWord(i.otherRole)}가 ${count ? `${count}명 ` : ""}있어요. `
       + (i.opensPost ? "아래 링크로 들어와 확인하고 답해 보세요." : "아래 링크로 들어와 출퇴근 카풀을 올려 두시면 운영팀이 연결을 도와드려요.");
   } else if (i.mode === "workplace") {
     body = `회원님과 같은 회사로 출근하는 회원이 ${count ? `${count}명 ` : ""}있어요. 함께 출퇴근해 보세요. `
