@@ -33,6 +33,7 @@ export function periodKey(when: When): { key: string; dates: string[] } {
 
 /** 풀이 한 건: 총운·연애·재물·일·건강·조언 + 색·숫자 */
 export type Fortune = { total: string; love: string; wealth: string; work: string; health: string; advice: string; color: string; avoid: string; luck: string; unluck: string };
+export type FortuneWithFun = Fortune & { fun?: { good: string; care: string } };
 export const FORTUNE_KEYS = ["total", "love", "wealth", "work", "health", "advice", "color", "avoid", "luck", "unluck"] as const;
 
 // 고정 문구(AI 키가 없을 때): 공손한 무당 말투. 같은 기간·일간이면 늘 같은 풀이.

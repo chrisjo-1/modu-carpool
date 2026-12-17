@@ -1,4 +1,6 @@
 import { fixedSaju, periodKey, STEM_KO, WHENS, type When } from "@/lib/saju";
+import { pickFun } from "@/lib/sajuFun";
+import { getSajuExtra } from "@/lib/sajuExtraServer";
 import { generateSaju } from "@/lib/sajuServer";
 import { db, ensureSchema, fail, json } from "@/lib/server";
 
@@ -23,7 +25,7 @@ export async function GET(req: Request) {
       }
       rows = await sql`select data from saju_fortunes2 where period = ${key} and stem = ${stem}`;
     }
-    return json({ period: key, stem, name: STEM_KO[stem], ...(rows[0].data as object) });
+    return json({ period: key, stem, name: STEM_KO[stem], ...(rows[0].data as object), fun: pickFun(key, stem, await getSajuExtra()) });
   } catch (e) {
     return fail(e);
   }
