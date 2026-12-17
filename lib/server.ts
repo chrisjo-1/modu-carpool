@@ -758,6 +758,8 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   await sql`alter table notices add column if not exists kind text not null default 'notice'`;
   await sql`alter table notices add column if not exists image text not null default ''`;
   await sql`create table if not exists fortunes (day text not null, sign int not null, body text not null, lucky text not null default '', src text not null default 'fixed', primary key (day, sign))`;
+  // 오늘의 사주: 일간(0~9) × 기간(날짜 또는 주말 '토요일날짜w')별로 하루 한 번 만들어 모두가 같은 글을 본다(개인정보 없음)
+  await sql`create table if not exists saju_fortunes (period text not null, stem int not null, body text not null, lucky text not null default '', src text not null default 'fixed', primary key (period, stem))`;
   await sql`update notices set kind = 'both' where kind = 'notice' and push_sent > 0`;
   // 채팅 목록(/api/requests)에서 "내가 보낸 신청 + 내 글에 들어온 신청"을 빨리 찾기 위한 색인
   await sql`create index if not exists requests_user_idx on requests (user_id)`;

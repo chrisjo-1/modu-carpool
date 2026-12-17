@@ -1,26 +1,29 @@
-import { fixedFortune, generateFortunes, SIGNS } from "@/lib/fortune";
+import { fixedSaju, periodKey, STEM_KO, WHENS, type When } from "@/lib/saju";
+import { generateSaju } from "@/lib/sajuServer";
 import { db, ensureSchema, fail, json } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
-const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-
-/** GET ?sign=0..11 — 오늘 그 띠의 운세. 하루 첫 요청이 12개를 만들어 저장한다. */
+/** GET ?stem=0..9&when=today|tomorrow|weekend — 그 일간의 운세. 기간마다 첫 요청이 10개를 만들어 저장한다(회원과 연결하지 않음). */
 export async function GET(req: Request) {
-  const sign = Math.round(Number(new URL(req.url).searchParams.get("sign")));
-  if (!(sign >= 0 && sign < 12)) return json({ error: "잘못된 요청입니다." }, 400);
-  const day = today();
+  const sp = new URL(req.url).searchParams;
+  const stem = Math.round(Number(sp.get("stem")));
+  const when = String(sp.get("when") || "today") as When;
+  if (!(stem >= 0 && stem < 10) || !WHENS.includes(when)) return json({ error: "잘못된 요청입니다." }, 400);
+  const { key, dates } = periodKey(when);
   try {
     await ensureSchema();
     const sql = db();
-    let rows = await sql`select body, lucky from fortunes where day = ${day} and sign = ${sign}`;
+    let rows = await sql`select body, lucky from saju_fortunes where period = ${key} and stem = ${stem}`;
     if (!rows.length) {
-      const gen = await generateFortunes(day);
-      const all = Array.from({ length: 12 }, (_, i) => ({ ...(gen ? gen[i] : fixedFortune(day, i)), src: gen ? "ai" : "fixed" }));
-      for (let i = 0; i < 12; i++) await sql`insert into fortunes (day, sign, body, lucky, src) values (${day}, ${i}, ${all[i].body}, ${all[i].lucky}, ${all[i].src}) on conflict do nothing`;
-      rows = await sql`select body, lucky from fortunes where day = ${day} and sign = ${sign}`;
+      const gen = await generateSaju(when, dates);
+      for (let i = 0; i < 10; i++) {
+        const f = gen ? gen[i] : fixedSaju(key, i);
+        await sql`insert into saju_fortunes (period, stem, body, lucky, src) values (${key}, ${i}, ${f.body}, ${f.lucky}, ${gen ? "ai" : "fixed"}) on conflict do nothing`;
+      }
+      rows = await sql`select body, lucky from saju_fortunes where period = ${key} and stem = ${stem}`;
     }
-    return json({ day, sign, name: SIGNS[sign], body: String(rows[0].body), lucky: String(rows[0].lucky) });
+    return json({ period: key, stem, name: STEM_KO[stem], body: String(rows[0].body), lucky: String(rows[0].lucky) });
   } catch (e) {
     return fail(e);
   }

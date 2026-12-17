@@ -120,6 +120,8 @@ const PRIVACY_CONTACT_OPEN = `- 답이 늦은 신청: 회원이 등록한 연락
 const PRIVACY_WARP_LEAVE = `- 워프 함께 탈퇴: 워프에서 옮겨 온 신워프 회원(고유번호가 있는 회원)이 모두의카풀에서 탈퇴하면 워프 회원 정보도 함께 탈퇴 처리하며, 워프 앱 계정은 운영팀이 7일 안에 정리합니다.`;
 /** 하는 일·소속 학교(2026-11-16) — 처리방침 '2. 보유 기간' 끝에 붙인다 */
 const PRIVACY_SCHOOL = `- 하는 일·소속 학교: 회원이 선택해 입력한 하는 일과 소속 학교(캠퍼스)는 같은 학교·같은 길 카풀을 찾아 연결하는 데에만 쓰며, 다른 회원에게 공개하지 않고 운영팀만 확인합니다. 회원은 프로필 수정에서 언제든 지울 수 있고, 탈퇴하면 지체 없이 삭제합니다.`;
+/** 오늘의 사주(2026-12-17 사용자 지시) — 처리방침 '2. 보유 기간' 끝에 붙인다 */
+const PRIVACY_SAJU = `- 오늘의 사주: 오늘의 사주를 볼 때 입력한 생년월일·시간은 서버로 보내거나 저장하지 않습니다. 회원의 휴대폰 안에서 만세력(사주 여덟 글자)만 계산해 그 휴대폰 안에만 보관하며(별명 포함 최대 4명), 서버에는 풀이를 고르기 위한 '일간' 한 글자만 회원 정보와 연결하지 않고 전달합니다. 휴대폰 저장 내용은 앱 안에서 삭제하거나 브라우저 데이터를 지우면 사라집니다.`;
 function insertBefore3(body: string, add: string) {
   const at = body.search(/\n## 3\./);
   return at >= 0 ? `${body.slice(0, at).trimEnd()}\n${add}\n${body.slice(at)}` : `${body.trimEnd()}\n\n${add}\n`;
@@ -131,6 +133,7 @@ function withPrivacyAdditions(key: DocKey, body: string): string {
   if (!out.includes("마음 상담:")) out = insertBefore3(out, PRIVACY_COUNSEL);
   if (!out.includes("채팅 확인:")) out = insertBefore3(out, PRIVACY_CHAT);
   if (!out.includes("하는 일·소속 학교:")) out = insertBefore3(out, PRIVACY_SCHOOL);
+  if (!out.includes("오늘의 사주:")) out = insertBefore3(out, PRIVACY_SAJU);
   if (!out.includes("워프 함께 탈퇴:")) out = insertBefore3(out, PRIVACY_WARP_LEAVE);
   if (!out.includes("답이 늦은 신청:")) out = insertBefore3(out, PRIVACY_CONTACT_OPEN);
   if (!out.includes("안전지킴·운전자 연락처:") && !out.includes("안심동행·운전자 연락처:")) out = insertBefore3(out, PRIVACY_SAFETY);
