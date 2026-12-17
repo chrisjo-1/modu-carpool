@@ -780,7 +780,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
         {booted && !preview && <LaunchPopup />}
         {booted && !preview && user && user.consented !== false && !user.test && <ProfileGate user={user} onGo={() => setTab("me")} />}
         {booted && !preview && user && user.consented !== false && !user.test && isDaumMail(user.email) && <MailGate user={user} onGo={() => setTab("me")} />}
-        {booted && !preview && user && user.consented !== false && !user.test && <FortunePopup />}
+        {user && !user.test && <FortunePopup auto={booted && !preview && user.consented !== false} />}
         {booted && installGate !== "off" && !linkVisit && !resetToken && !withdrawToken && !counselOpen && !leaveOpen && <InstallGate mode={installGate} />}
         {user && user.consented === false && !user.test && !consentLater && <ConsentSheet setUser={setUser} onClose={() => setConsentLater(true)} toast={setToastMsg} />}
         {withdrawToken && <Withdraw token={withdrawToken} onClose={() => setWithdrawToken("")} />}

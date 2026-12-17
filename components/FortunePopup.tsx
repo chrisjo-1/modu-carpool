@@ -21,7 +21,7 @@ function loadPeople(): Person[] {
 const savePeople = (p: Person[]) => { try { localStorage.setItem(PEOPLE, JSON.stringify(p)); } catch { /* 저장소를 못 쓰면 이번 접속만 */ } };
 
 /** 오늘의 사주 팝업. 접속하면 "사주를 보시겠어요? 오늘·내일·주말"을 먼저 묻는다. 생년월일은 폰 안에서 만세력만 계산하고 버린다(서버엔 일간 하나만 보냄). */
-export default function FortunePopup() {
+export default function FortunePopup({ auto = true }: { auto?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState<Person[]>([]);
@@ -39,6 +39,7 @@ export default function FortunePopup() {
 
   // 접속 때 한 번(하루 한 번): 다른 창이 모두 닫힌 뒤에 연다(끝까지 기다림)
   useEffect(() => {
+    if (!auto) return; // 약관 동의 전 등: 자동으로는 안 띄우고, 홈 버튼으로만 연다
     try { if (localStorage.getItem(DAY) === today()) return; } catch { /* 저장소를 못 쓰면 매번 */ }
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,7 +50,7 @@ export default function FortunePopup() {
     };
     timer = setTimeout(tryOpen, 6000);
     return () => { alive = false; if (timer) clearTimeout(timer); };
-  }, []);
+  }, [auto]);
 
   // 홈의 [오늘의 사주 보기] 버튼
   useEffect(() => {
