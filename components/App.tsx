@@ -679,6 +679,11 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
             <p className="text-xl font-bold leading-tight">{t("모두의카풀")}</p>
             <p className="text-[13px] leading-tight text-sub">{t(slogan)}</p>
           </div>
+          {tab === "home" && user && !user.test && (
+            <button type="button" data-block-id="B575" data-block-name="오늘의 사주 보기" aria-label={t("오늘의 사주 보기")} onClick={() => window.dispatchEvent(new Event("modu:saju"))} className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-ink active:bg-bg">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /><path d="M17 3v3M15.5 4.5h3" /></svg>
+            </button>
+          )}
           {user && <AlertBell toast={setToastMsg} />}
           {(tab === "home" || tab === "post") && <RoleSwitch user={user ?? null} onUser={setUser} toast={setToastMsg} onGoProfile={() => { setOpen(null); setTab("me"); }} />}
         </header>
@@ -696,7 +701,6 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
         )}
         {user && push.state !== "loading" && push.state !== "on" && <PushGate push={push} toast={setToastMsg} card={tab === "home"} />}
         {tab === "home" && user && !user.test && !commuteStart && !commute && <PostNudge user={user} toast={setToastMsg} onCommute={() => setCommute({ post: null, onboarding: false })} onGoMe={() => { setOpen(null); setTab("me"); }} onPosted={refresh} />}
-        {tab === "home" && user && !user.test && <div className="flex justify-start px-5 pb-1"><button data-block-id="B575" data-block-name="오늘의 사주 보기" onClick={() => window.dispatchEvent(new Event("modu:saju"))} className="rounded-full border border-line bg-white px-3 py-1.5 text-[13px] text-sub">{t("오늘의 사주 보기")}</button></div>}
         {tab === "home" && <div className="flex justify-end px-5 pb-1 empty:hidden"><Bubble blockId="C930" align="right">{t("지금 내 기본 역할이에요. 누르면 운전자와 탑승자가 바뀌고, 카풀을 올릴 때 기본값이 돼요.")}</Bubble></div>}
 
         <main className="flex-1 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-2">
