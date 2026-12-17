@@ -359,7 +359,7 @@ export default function AdminSend() {
             <div className="flex flex-wrap gap-2">
               {[...bodyText.matchAll(/\{\{img:([0-9a-f-]{36})\}\}/g)].map((m, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={`/api/mail/image/${m[1]}`} alt={`넣은 이미지 ${i + 1}`} className="h-20 w-auto rounded-lg border border-line object-cover" />
+                <img loading="lazy" decoding="async" key={i} src={`/api/mail/image/${m[1]}`} alt={`넣은 이미지 ${i + 1}`} className="h-20 w-auto rounded-lg border border-line object-cover" />
               ))}
             </div>
           )}

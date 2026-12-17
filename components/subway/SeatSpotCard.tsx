@@ -131,7 +131,7 @@ export default function SeatSpotCard({ line, next, onChat, autoEdit = false, onS
               <p className="text-[15px] font-semibold text-ink">{spotText(spot)}</p>
               {spot.photo && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/seat/spot/photo?v=${photoVer}`} alt={t("오늘의 힌트 사진")} className="mt-2 h-20 w-20 rounded-xl border border-line object-cover" />
+                <img loading="lazy" decoding="async" src={`/api/seat/spot/photo?v=${photoVer}`} alt={t("오늘의 힌트 사진")} className="mt-2 h-20 w-20 rounded-xl border border-line object-cover" />
               )}
             </div>
             <div className="flex shrink-0 gap-2">
@@ -173,7 +173,7 @@ export default function SeatSpotCard({ line, next, onChat, autoEdit = false, onS
               {(photo || (photo === undefined && spot?.photo)) ? (
                 <div className="relative h-20 w-20">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo || `/api/seat/spot/photo?v=${photoVer}`} alt={t("오늘의 힌트 사진")} className="h-20 w-20 rounded-xl border border-line object-cover" />
+                  <img loading="lazy" decoding="async" src={photo || `/api/seat/spot/photo?v=${photoVer}`} alt={t("오늘의 힌트 사진")} className="h-20 w-20 rounded-xl border border-line object-cover" />
                   <button type="button" aria-label={t("사진 빼기")} onClick={() => setPhoto("")} className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-ink text-white">×</button>
                 </div>
               ) : (

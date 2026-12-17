@@ -328,7 +328,7 @@ export default function Me({
       {zoom && user?.photo && (
         <div role="dialog" aria-label={t("프로필 사진")} data-block-id="C097" data-block-name="프로필 사진 확대" className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4" onClick={() => setZoom(false)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={user.photo} alt="" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
+          <img loading="lazy" decoding="async" src={user.photo} alt="" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
           <button type="button" data-block-id="B293" className="absolute right-4 top-4 rounded-full bg-white px-4 py-2 text-[14px] font-semibold text-ink" onClick={() => setZoom(false)}>{t("닫기")}</button>
         </div>
       )}
@@ -494,7 +494,7 @@ export default function Me({
                 <div className="flex items-center gap-4">
                   {user.carPhoto ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.carPhoto} alt={t("내 차량 사진")} className="h-20 w-28 shrink-0 rounded-xl border border-line object-cover" />
+                    <img loading="lazy" decoding="async" src={user.carPhoto} alt={t("내 차량 사진")} className="h-20 w-28 shrink-0 rounded-xl border border-line object-cover" />
                   ) : (
                     <span className="grid h-20 w-28 shrink-0 place-items-center rounded-xl border border-dashed border-line text-sub">{Icon.car(1.4)}</span>
                   )}

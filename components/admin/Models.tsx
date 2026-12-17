@@ -38,7 +38,7 @@ export default function AdminModels() {
           {r.photos.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {r.photos.map((p, i) => <img key={i} src={p} alt={`${r.name} 사진 ${i + 1}`} className="h-28 w-auto rounded-xl border border-line object-cover" />)}
+              {r.photos.map((p, i) => <img loading="lazy" decoding="async" key={i} src={p} alt={`${r.name} 사진 ${i + 1}`} className="h-28 w-auto rounded-xl border border-line object-cover" />)}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">

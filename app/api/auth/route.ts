@@ -112,13 +112,17 @@ export async function POST(req: Request) {
     }
     if (b.action === "login") {
       // 비밀번호 무차별 대입 방지: 같은 이메일 15분에 10번, 같은 곳 15분에 30번 틀리면 잠깐 막는다.
-      if ((await overLimit("login-email", email, 10, 15)) || (await overLimit("login-ip", ip, 30, 15)))
+      // 서로 상관없는 조회 3개를 한꺼번에 보낸다(순서대로 기다리지 않음). 한도를 넘었으면 비밀번호 비교 전에 멈춘다.
+      const [limEmail, limIp, rows] = await Promise.all([
+        overLimit("login-email", email, 10, 15),
+        overLimit("login-ip", ip, 30, 15),
+        sql`select id, pw, blocked, withdrawn_at, pw_reset_required from users where email = ${email}`,
+      ]);
+      if (limEmail || limIp)
         return json({ error: "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도하거나 비밀번호 찾기를 이용해 주세요." }, 429);
-      const rows = await sql`select id, pw, blocked, withdrawn_at, pw_reset_required from users where email = ${email}`;
       const ok = rows.length > 0 && (await bcrypt.compare(password, String(rows[0].pw)));
       if (!ok) {
-        await recordAttempt("login-email", email);
-        await recordAttempt("login-ip", ip);
+        await Promise.all([recordAttempt("login-email", email), recordAttempt("login-ip", ip)]);
         if (rows.length && rows[0].pw_reset_required) return json({ error: "아직 비밀번호가 정해지지 않은 계정이에요. 비밀번호 찾기로 새 비밀번호를 정해 주세요." }, 403);
         return json({ error: "이메일 또는 비밀번호가 맞지 않습니다." }, 401);
       }

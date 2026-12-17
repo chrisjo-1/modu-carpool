@@ -96,7 +96,7 @@ export default function AdminChatBanner() {
         <div className="space-y-2">
           {b.image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={b.image} alt="" className="w-full max-w-md rounded-xl border border-line" />
+            <img loading="lazy" decoding="async" src={b.image} alt="" className="w-full max-w-md rounded-xl border border-line" />
           ) : (
             <p className="rounded-xl bg-bg px-4 py-6 text-center text-[14px] text-sub">아직 이미지가 없어요</p>
           )}

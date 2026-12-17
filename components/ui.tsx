@@ -132,7 +132,7 @@ export function PhotoZoomLayer() {
         </button>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={shot.src} alt="" className="min-h-0 w-full flex-1 object-contain" />
+      <img loading="lazy" decoding="async" src={shot.src} alt="" className="min-h-0 w-full flex-1 object-contain" />
     </div>
   );
 }

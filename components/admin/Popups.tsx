@@ -107,7 +107,7 @@ export default function AdminPopups() {
           <div className="flex items-center gap-3">
             {p.image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.image} alt="" className="h-14 w-12 shrink-0 rounded-md border border-line bg-white object-cover" />
+              <img loading="lazy" decoding="async" src={p.image} alt="" className="h-14 w-12 shrink-0 rounded-md border border-line bg-white object-cover" />
             ) : (
               <div className="grid h-14 w-12 shrink-0 place-items-center rounded-md border border-dashed border-line bg-white text-[10px] text-sub">없음</div>
             )}
@@ -127,7 +127,7 @@ export default function AdminPopups() {
           <div className="flex items-start gap-3">
             {p.image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.image} alt="" className="h-28 w-24 shrink-0 rounded-lg border border-line bg-white object-cover" />
+              <img loading="lazy" decoding="async" src={p.image} alt="" className="h-28 w-24 shrink-0 rounded-lg border border-line bg-white object-cover" />
             ) : (
               <div className="grid h-28 w-24 shrink-0 place-items-center rounded-lg border border-dashed border-line bg-white text-[12px] text-sub">이미지 없음</div>
             )}

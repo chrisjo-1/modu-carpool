@@ -441,7 +441,7 @@ export default function Admin() {
           {zoom && (
             <div role="dialog" aria-modal="true" aria-label="사진 크게 보기" className="fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4" onClick={() => setZoom(null)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={zoom.src} alt={zoom.alt} className="max-h-[85vh] max-w-[92vw] rounded-2xl bg-white object-contain" />
+              <img loading="lazy" decoding="async" src={zoom.src} alt={zoom.alt} className="max-h-[85vh] max-w-[92vw] rounded-2xl bg-white object-contain" />
             </div>
           )}
           {member && (
@@ -453,11 +453,11 @@ export default function Admin() {
               <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div>
                   <p className="mb-1 text-xs text-sub">프로필 사진</p>
-                  {member.photo ? <img src={member.photo} alt="프로필 사진" onClick={() => setZoom({ src: member.photo, alt: "프로필 사진" })} className="h-28 w-28 cursor-zoom-in rounded-xl border border-line object-cover" /> : <p className="grid h-28 w-28 place-items-center rounded-xl border border-dashed border-line text-xs text-sub">없음</p>}
+                  {member.photo ? <img loading="lazy" decoding="async" src={member.photo} alt="프로필 사진" onClick={() => setZoom({ src: member.photo, alt: "프로필 사진" })} className="h-28 w-28 cursor-zoom-in rounded-xl border border-line object-cover" /> : <p className="grid h-28 w-28 place-items-center rounded-xl border border-dashed border-line text-xs text-sub">없음</p>}
                 </div>
                 <div>
                   <p className="mb-1 text-xs text-sub">차량 사진</p>
-                  {member.carPhoto ? <img src={member.carPhoto} alt="차량 사진" onClick={() => setZoom({ src: member.carPhoto, alt: "차량 사진" })} className="h-28 w-40 cursor-zoom-in rounded-xl border border-line object-cover" /> : <p className="grid h-28 w-40 place-items-center rounded-xl border border-dashed border-line text-xs text-sub">없음</p>}
+                  {member.carPhoto ? <img loading="lazy" decoding="async" src={member.carPhoto} alt="차량 사진" onClick={() => setZoom({ src: member.carPhoto, alt: "차량 사진" })} className="h-28 w-40 cursor-zoom-in rounded-xl border border-line object-cover" /> : <p className="grid h-28 w-40 place-items-center rounded-xl border border-dashed border-line text-xs text-sub">없음</p>}
                 </div>
                 <dl className="col-span-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 self-start">
                   <dt className="text-sub">최근 접속</dt><dd>{member.lastSeen ? lastSeenText(member.lastSeen) : "없음"}</dd>

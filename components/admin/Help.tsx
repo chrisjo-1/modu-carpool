@@ -113,7 +113,7 @@ export default function AdminHelp() {
             {draft.image ? (
               <div className="flex items-start gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={draft.image} alt="미리보기" className="h-28 rounded-xl border border-line object-cover" />
+                <img loading="lazy" decoding="async" src={draft.image} alt="미리보기" className="h-28 rounded-xl border border-line object-cover" />
                 <button className={ghost} onClick={() => setDraft({ ...draft, image: "" })}>사진 빼기</button>
               </div>
             ) : (

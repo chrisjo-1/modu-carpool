@@ -71,7 +71,7 @@ export default function Notices() {
         <label className="block text-sm text-sub">내용<textarea data-block-id="F121" className={`${input} mt-1`} rows={5} required minLength={2} maxLength={1000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
         <div data-block-id="F474" data-block-name="공지 이미지" className="space-y-2">
           <p className="text-sm text-sub">이미지 (선택) <span className="text-xs">· 공지 팝업에 나와요. 푸시는 안드로이드 크롬에서만 사진이 보이고, 아이폰은 글만 보여요.</span></p>
-          {f.image && <img src={f.image} alt="" className="max-h-40 rounded-xl border border-line" />}
+          {f.image && <img loading="lazy" decoding="async" src={f.image} alt="" className="max-h-40 rounded-xl border border-line" />}
           <div className="flex items-center gap-2">
             <label className="cursor-pointer rounded-lg border border-line bg-white px-3 py-2 text-sm">
               {up ? "올리는 중…" : f.image ? "다른 이미지" : "이미지 올리기"}

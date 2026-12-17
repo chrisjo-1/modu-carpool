@@ -70,7 +70,7 @@ export function KarrotShowcase({ toast }: { toast: (m: string) => void }) {
           <ul className="divide-y divide-line">
             {items.map((it) => (
               <li key={it.id} className="flex gap-3 py-3">
-                {it.photos[0] && <img src={`data:image/jpeg;base64,${it.photos[0]}`} alt={it.title} className="h-16 w-16 shrink-0 rounded-xl object-cover" />}
+                {it.photos[0] && <img loading="lazy" decoding="async" src={`data:image/jpeg;base64,${it.photos[0]}`} alt={it.title} className="h-16 w-16 shrink-0 rounded-xl object-cover" />}
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="truncate text-[15px] font-semibold">{it.title}</p>
                   {it.note && <p className="line-clamp-2 text-[13px] text-sub">{it.note}</p>}
@@ -223,7 +223,7 @@ function ItemForm({ item, toast, onDone, onCancel }: { item: Item | null; toast:
         <div className="flex gap-2">
           {photos.map((p, i) => (
             <div key={i} className="relative h-20 w-20">
-              <img src={`data:image/jpeg;base64,${p}`} alt="" className="h-20 w-20 rounded-xl object-cover" />
+              <img loading="lazy" decoding="async" src={`data:image/jpeg;base64,${p}`} alt="" className="h-20 w-20 rounded-xl object-cover" />
               <button type="button" aria-label={t("사진 빼기")} onClick={() => setPhotos((arr) => arr.filter((_, j) => j !== i))} className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-ink text-white">×</button>
             </div>
           ))}
@@ -349,7 +349,7 @@ function RewardPick({ post, toast, onClose }: { post: Elig; toast: (m: string) =
           {items.map((it) => (
             <li key={it.id}>
               <button type="button" onClick={() => setPicked(it)} className={`flex w-full items-center gap-3 py-3 text-left ${picked?.id === it.id ? "text-accent" : ""}`}>
-                {it.photos[0] && <img src={`data:image/jpeg;base64,${it.photos[0]}`} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
+                {it.photos[0] && <img loading="lazy" decoding="async" src={`data:image/jpeg;base64,${it.photos[0]}`} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{it.title}</span>
                 {picked?.id === it.id && <span aria-hidden>✓</span>}
               </button>

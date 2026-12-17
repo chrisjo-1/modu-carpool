@@ -78,7 +78,7 @@ export default function ModelForm({ embedded }: { embedded?: boolean } = {}) {
           {photos.map((p, i) => (
             <div key={i} className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p} alt={`올린 사진 ${i + 1}`} className="h-24 w-24 rounded-xl border border-line object-cover" />
+              <img loading="lazy" decoding="async" src={p} alt={`올린 사진 ${i + 1}`} className="h-24 w-24 rounded-xl border border-line object-cover" />
               <button type="button" aria-label="사진 지우기" onClick={() => setPhotos((x) => x.filter((_, j) => j !== i))} className="absolute -right-2 -top-2 h-7 w-7 rounded-full bg-ink text-[14px] text-white">×</button>
             </div>
           ))}

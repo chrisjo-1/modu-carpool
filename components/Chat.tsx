@@ -572,7 +572,7 @@ export function ChatRoom({
               {carOpen && thread.otherCarPhoto && (
                 <div className="space-y-1">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={thread.otherCarPhoto} alt={t("상대 차량 사진")} className="max-h-64 w-full rounded-xl border border-line bg-white object-contain" />
+                  <img loading="lazy" decoding="async" src={thread.otherCarPhoto} alt={t("상대 차량 사진")} className="max-h-64 w-full rounded-xl border border-line bg-white object-contain" />
                   <p className="text-[13px] text-sub">{t("탈 때 차량번호와 사진이 같은지 꼭 확인해 주세요.")}</p>
                 </div>
               )}

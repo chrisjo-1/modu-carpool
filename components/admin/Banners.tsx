@@ -99,7 +99,7 @@ export default function AdminBanners() {
           <div className="flex items-center gap-3">
             {b.image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={b.image} alt="" className="h-12 w-20 shrink-0 rounded-md border border-line bg-white object-cover" />
+              <img loading="lazy" decoding="async" src={b.image} alt="" className="h-12 w-20 shrink-0 rounded-md border border-line bg-white object-cover" />
             ) : (
               <div className="grid h-12 w-20 shrink-0 place-items-center rounded-md border border-dashed border-line bg-white text-[10px] text-sub">글만</div>
             )}
@@ -121,7 +121,7 @@ export default function AdminBanners() {
           <div data-block-id="F117" data-block-name="배너 이미지" className="space-y-2">
             {b.image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={b.image} alt="" className="max-h-56 w-full rounded-xl border border-line bg-white object-contain" />
+              <img loading="lazy" decoding="async" src={b.image} alt="" className="max-h-56 w-full rounded-xl border border-line bg-white object-contain" />
             ) : (
               <div className="grid h-20 w-full place-items-center rounded-xl border border-dashed border-line bg-white text-[12px] text-sub">이미지 없음 (선택)</div>
             )}
