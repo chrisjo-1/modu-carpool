@@ -1,13 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BRANCH_HANJA, dayStem, MAX_PEOPLE, pillarKo, STEM_ELEMENT, STEM_HANJA, WHEN_LABEL, WHENS, type Person, type When } from "@/lib/saju";
+import { BRANCH_HANJA, dayStem, MAX_PEOPLE, pillarKo, STEM_ELEMENT, STEM_HANJA, WHEN_LABEL, WHENS, type Fortune, type Person, type When } from "@/lib/saju";
 import { api, btnGhost, btnPrimary, field, useT } from "./ui";
 
 const DAY = "modu.saju.day"; // 접속 때 묻는 건 하루 한 번
 const PEOPLE = "modu.saju.people"; // 이 폰에만 저장: 별명 + 만세력(기둥). 생년월일은 저장하지 않는다.
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-type F = { name: string; body: string; lucky: string };
+type F = Fortune & { name: string };
+const THIS_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: THIS_YEAR - 1920 + 1 }, (_, i) => THIS_YEAR - i);
+const SECTIONS: [keyof Fortune, string][] = [["total", "총운"], ["love", "연애운"], ["wealth", "재물운"], ["work", "일·직장·학업운"], ["health", "건강운"], ["advice", "오늘의 한마디"]];
 const HOURS = ["모름", "자시 23~01", "축시 01~03", "인시 03~05", "묘시 05~07", "진시 07~09", "사시 09~11", "오시 11~13", "미시 13~15", "신시 15~17", "유시 17~19", "술시 19~21", "해시 21~23"];
 const hourToNum = (i: number) => (i === 0 ? null : i === 1 ? 0 : (i - 1) * 2); // 시진 가운데 시각(자시는 0시)
 
@@ -73,7 +76,7 @@ export default function FortunePopup({ auto = true }: { auto?: boolean }) {
 
   const add = async () => {
     const y = Math.round(Number(yy)), m = Math.round(Number(mm)), d = Math.round(Number(dd));
-    if (!(y >= 1920 && y <= new Date().getFullYear()) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return setErr("생년월일을 숫자로 입력해 주세요. (예: 1998 / 5 / 21)");
+    if (!(y >= 1920 && y <= new Date().getFullYear()) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return setErr("태어난 해·월·일을 모두 골라 주세요.");
     setBusy(true); setErr("");
     try {
       const { calcPillars } = await import("@/lib/sajuCalc");
@@ -119,9 +122,15 @@ export default function FortunePopup({ auto = true }: { auto?: boolean }) {
               <input data-block-id="F477" className={`${field} mt-1`} maxLength={8} value={nick} onChange={(e) => setNick(e.target.value)} />
             </label>
             <div className="grid grid-cols-3 gap-2">
-              <input data-block-id="F475" className={field} inputMode="numeric" maxLength={4} placeholder={t("년 1998")} aria-label={t("태어난 해")} value={yy} onChange={(e) => setYy(e.target.value.replace(/\D/g, ""))} />
-              <input data-block-id="F478" className={field} inputMode="numeric" maxLength={2} placeholder={t("월")} aria-label={t("태어난 달")} value={mm} onChange={(e) => setMm(e.target.value.replace(/\D/g, ""))} />
-              <input data-block-id="F479" className={field} inputMode="numeric" maxLength={2} placeholder={t("일")} aria-label={t("태어난 날")} value={dd} onChange={(e) => setDd(e.target.value.replace(/\D/g, ""))} />
+              <select data-block-id="F475" className={field} aria-label={t("태어난 해")} value={yy} onChange={(e) => setYy(e.target.value)}>
+                <option value="">{t("년")}</option>{YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <select data-block-id="F478" className={field} aria-label={t("태어난 달")} value={mm} onChange={(e) => setMm(e.target.value)}>
+                <option value="">{t("월")}</option>{Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}{t("월")}</option>)}
+              </select>
+              <select data-block-id="F479" className={field} aria-label={t("태어난 날")} value={dd} onChange={(e) => setDd(e.target.value)}>
+                <option value="">{t("일")}</option>{Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}{t("일")}</option>)}
+              </select>
             </div>
             <label className="block text-sm text-sub">{t("태어난 시간 (선택)")}
               <select data-block-id="F480" className={`${field} mt-1`} value={hh} onChange={(e) => setHh(Number(e.target.value))}>{HOURS.map((h, i) => <option key={h} value={i}>{t(h)}</option>)}</select>
@@ -153,15 +162,24 @@ export default function FortunePopup({ auto = true }: { auto?: boolean }) {
               <span className="mt-1 block text-[11px]">{t("일간")} {STEM_HANJA[dayStem(person)]} · {t(STEM_ELEMENT[dayStem(person)])}</span>
             </div>
             {f ? (
-              <div className="space-y-2">
-                <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{f.body}</p>
-                {f.lucky && <p className="rounded-xl bg-bg px-3 py-2 text-[13px] text-sub">{t("행운")} · {f.lucky}</p>}
+              <div className="space-y-3">
+                {SECTIONS.map(([k, label]) => (
+                  <div key={k}>
+                    <p className="text-[12px] font-semibold text-accent">{t(label)}</p>
+                    <p className="mt-0.5 whitespace-pre-wrap text-[14.5px] leading-relaxed">{f[k]}</p>
+                  </div>
+                ))}
+                <div data-block-id="C498" className="grid grid-cols-2 gap-2 text-[13px]">
+                  {([["행운의 색", f.color], ["피해야 할 색", f.avoid], ["행운 숫자", f.luck], ["불운 숫자", f.unluck]] as const).map(([k, v]) => (
+                    <div key={k} className="rounded-xl bg-bg px-3 py-2"><span className="block text-[11px] text-sub">{t(k)}</span><span className="font-semibold">{v}</span></div>
+                  ))}
+                </div>
                 <p className="text-[11px] text-sub">{t("재미로 보는 사주예요.")}</p>
               </div>
             ) : err ? <p className="text-[14px] text-sub">{t(err)}</p> : <div className="h-20 animate-pulse rounded-2xl bg-bg" aria-hidden />}
             <div className="flex gap-2">
               <button data-block-id="B585" className={btnGhost} onClick={remove}>{t("이 사람 삭제")}</button>
-              <button data-block-id="B586" className={btnPrimary} onClick={close}>{t("확인")}</button>
+              <button data-block-id="B586" className={btnPrimary} onClick={close}>{t(WHEN_LABEL[when || "today"])} {t("닫기")}</button>
             </div>
           </div>
         )}

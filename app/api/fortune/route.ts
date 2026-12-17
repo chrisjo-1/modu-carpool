@@ -14,16 +14,16 @@ export async function GET(req: Request) {
   try {
     await ensureSchema();
     const sql = db();
-    let rows = await sql`select body, lucky from saju_fortunes where period = ${key} and stem = ${stem}`;
+    let rows = await sql`select data from saju_fortunes2 where period = ${key} and stem = ${stem}`;
     if (!rows.length) {
       const gen = await generateSaju(when, dates);
       for (let i = 0; i < 10; i++) {
         const f = gen ? gen[i] : fixedSaju(key, i);
-        await sql`insert into saju_fortunes (period, stem, body, lucky, src) values (${key}, ${i}, ${f.body}, ${f.lucky}, ${gen ? "ai" : "fixed"}) on conflict do nothing`;
+        await sql`insert into saju_fortunes2 (period, stem, data, src) values (${key}, ${i}, ${JSON.stringify(f)}::jsonb, ${gen ? "ai" : "fixed"}) on conflict do nothing`;
       }
-      rows = await sql`select body, lucky from saju_fortunes where period = ${key} and stem = ${stem}`;
+      rows = await sql`select data from saju_fortunes2 where period = ${key} and stem = ${stem}`;
     }
-    return json({ period: key, stem, name: STEM_KO[stem], body: String(rows[0].body), lucky: String(rows[0].lucky) });
+    return json({ period: key, stem, name: STEM_KO[stem], ...(rows[0].data as object) });
   } catch (e) {
     return fail(e);
   }
