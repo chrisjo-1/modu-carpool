@@ -1,4 +1,5 @@
 "use client";
+import { em } from "@/lib/christmas";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -565,7 +566,7 @@ export function ChatRoom({
                 {thread.otherCarPhoto && (
                   <button type="button" data-block-id="B541" data-block-name="차량 확인하기" aria-expanded={carOpen} onClick={() => setCarOpen((v) => !v)}
                     className="min-h-0 shrink-0 rounded-xl border border-accent bg-white px-3 py-1.5 text-[14px] font-semibold text-accent">
-                    🚗 {carOpen ? t("차량 사진 닫기") : t("차량 확인하기")}
+                    {em("🚗")} {carOpen ? t("차량 사진 닫기") : t("차량 확인하기")}
                   </button>
                 )}
               </div>
@@ -586,7 +587,7 @@ export function ChatRoom({
         </div>
         {thread.regular && thread.status === "accepted" && (
           <button type="button" data-block-id="B428" data-block-name="정기카풀 계약서" onClick={() => setContractOpen(true)} className="flex w-full items-center justify-between gap-2 rounded-2xl border border-accent bg-accentSoft px-4 py-3 text-left text-[15px] font-semibold text-accent">
-            <span>📄 {t("정기카풀 계약서")} <span className="font-normal text-[13px]">· {t("요일·시간·비용·취소 약속을 적어 두기")}</span></span>
+            <span>{em("📄")} {t("정기카풀 계약서")} <span className="font-normal text-[13px]">· {t("요일·시간·비용·취소 약속을 적어 두기")}</span></span>
             {Icon.arrow()}
           </button>
         )}

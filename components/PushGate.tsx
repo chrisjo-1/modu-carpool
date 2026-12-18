@@ -1,4 +1,5 @@
 "use client";
+import { em } from "@/lib/christmas";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PushState } from "./Push";
@@ -67,7 +68,7 @@ export default function PushGate({ push, toast, card }: { push: PushApi; toast: 
     <>
       {show && card && (
         <section data-block-id="C435" data-block-name="알림 켜기 안내" className="mx-4 mb-2 space-y-2 rounded-2xl border border-accent/30 bg-accentSoft p-3">
-          <p className="text-[14px] font-semibold text-ink">🔔 {t("알림을 켜야 카풀 신청과 채팅을 바로 받을 수 있어요.")}</p>
+          <p className="text-[14px] font-semibold text-ink">{em("🔔")} {t("알림을 켜야 카풀 신청과 채팅을 바로 받을 수 있어요.")}</p>
           <TurnOn push={push} toast={toast} compact />
         </section>
       )}

@@ -1,4 +1,5 @@
 "use client";
+import { em } from "@/lib/christmas";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import type { Post, User } from "@/lib/types";
@@ -292,7 +293,7 @@ export default function SubwayTab({ user, onSettings, start }: { user: User | nu
                   <p className="mt-0.5 text-[13px] text-sub">{sitNote.done}</p>
                   {sitNote.alight && (
                     <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2" data-block-id="C446" data-block-name="하차 알림">
-                      <p className="text-[13.5px] text-ink">🔔 {t("하차 알림 켜짐")} · <b>{sitNote.alight}</b>{t("역 전에 알려 드려요")}</p>
+                      <p className="text-[13.5px] text-ink">{em("🔔")} {t("하차 알림 켜짐")} · <b>{sitNote.alight}</b>{t("역 전에 알려 드려요")}</p>
                       <button
                         type="button"
                         data-block-id="B500"

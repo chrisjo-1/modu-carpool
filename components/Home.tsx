@@ -1,4 +1,5 @@
 "use client";
+import { em } from "@/lib/christmas";
 import { needPush } from "@/lib/pushGate";
 const MatchButton = dynamic(() => import("./MatchSheet").then((m) => m.MatchButton), { ssr: false });
 const AdminMatchButton = dynamic(() => import("./AdminMatch").then((m) => m.AdminMatchButton), { ssr: false });
@@ -720,7 +721,7 @@ export function PostDetail({
         )}
         <FareCard post={post} />
         {post.hasCarPhoto && !post.mine && (
-          <p data-block-id="C012" data-block-name="차량 확인 안내" className="rounded-2xl bg-bg px-4 py-3 text-[14px] text-sub">🚗 {t("차량 사진은 카풀이 수락되면 채팅에서 [차량 확인하기]로 볼 수 있어요.")}</p>
+          <p data-block-id="C012" data-block-name="차량 확인 안내" className="rounded-2xl bg-bg px-4 py-3 text-[14px] text-sub">{em("🚗")} {t("차량 사진은 카풀이 수락되면 채팅에서 [차량 확인하기]로 볼 수 있어요.")}</p>
         )}
         {post.ownerBio && <p className="rounded-2xl bg-bg px-4 py-3 text-[15px] text-sub">{post.ownerBio}</p>}
         {post.note && <p className="whitespace-pre-wrap text-[16px] leading-relaxed">{post.note}</p>}

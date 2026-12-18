@@ -1,4 +1,5 @@
 "use client";
+import { em } from "@/lib/christmas";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CANCEL_OPTIONS, FIXED_CLAUSES, NOSHOW_OPTIONS, STATUS_LABEL, WAIT_OPTIONS, cleanTerms, defaultTerms, legalWarnings, monthEnd, monthlyEstimate, type ContractTerms } from "@/lib/contract";
@@ -44,7 +45,7 @@ function Doc({ c, d }: { c: Contract; d: Data }) {
         {t("운전자")} <b className="text-ink">{d.driver.name}</b>{d.driver.code ? ` (${d.driver.code})` : ""}{d.driver.carNo ? ` · ${d.driver.carNo}` : ""} · {t("탑승자")} <b className="text-ink">{d.rider.name}</b>{d.rider.code ? ` (${d.rider.code})` : ""}
       </p>
       <div data-block-id="C419" data-block-name="계약 금액" className="rounded-xl bg-accentSoft px-4 py-3">
-        <p className="text-[13px] text-accent">💰 {t("카풀 비용")}</p>
+        <p className="text-[13px] text-accent">{em("💰")} {t("카풀 비용")}</p>
         {x.costType === "month" ? (
           <p className="num text-[22px] font-bold text-ink">{t("월")} {won(x.amount)}</p>
         ) : (
@@ -116,7 +117,7 @@ function Form({ requestId, base, onSent, onCancel, toast }: { requestId: string;
       <p className="rounded-xl bg-accentSoft px-4 py-3 text-[14px] leading-relaxed text-accent">{t("서로 대화로 정한 내용을 적어 주세요. 보내면 상대가 확인하고 동의해야 체결돼요.")}</p>
 
       <section data-block-id="C420" data-block-name="계약 금액 입력" className="space-y-3 rounded-2xl border-2 border-accent bg-white p-4">
-        <p className="text-[17px] font-bold text-ink">💰 {t("카풀 비용")}</p>
+        <p className="text-[17px] font-bold text-ink">{em("💰")} {t("카풀 비용")}</p>
         <div className="flex gap-2">
           <button type="button" aria-pressed={x.costType === "ride"} className={chip(x.costType === "ride")} onClick={() => set("costType", "ride")}>{t("회당")}</button>
           <button type="button" aria-pressed={x.costType === "month"} className={chip(x.costType === "month")} onClick={() => set("costType", "month")}>{t("월 정액")}</button>
