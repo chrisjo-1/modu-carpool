@@ -20,5 +20,5 @@ export const TYPO_LABELS: string[] = [
   "hanmail", "hanmil", "hanmial", "hamail", "daum", "dqum",
 ];
 export const GOOD_DOMAINS: string[] = ["naver.com", "gmail.com"];
-/** 보내는 순서: naver 먼저(반송 3.8%), 그다음 gmail(오래된 구워프 gmail 반송 5.8%), 나머지 — 2026-12-01 사용자 선택 'naver만 하루 300통, gmail 나머지는 뒤로' */
-export const DOMAIN_ORDER: string[] = ["naver.com", "gmail.com"];
+/** 보내는 순서: gmail 먼저, 그다음 나머지(naver 포함) — 2026-12-18 사용자 선택 '안전 우선'(12/1 naver 재개 때 반송 10%라 gmail·기타부터, 반송률 보며 naver 열기) */
+export const DOMAIN_ORDER: string[] = ["gmail.com"];
