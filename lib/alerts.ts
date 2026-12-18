@@ -22,7 +22,7 @@ export async function notifyRouteAlerts(postId: string) {
   }
   try {
     const sql = db();
-    const p = await sql`select p.id, p.user_id, p.role, p.origin, p.dest, p.origin_lat, p.origin_lng, p.dest_lat, p.dest_lng, u.test
+    const p = await sql`select p.id, p.user_id, p.role, p.origin, p.dest, p.note, p.origin_lat, p.origin_lng, p.dest_lat, p.dest_lng, u.test
       from posts p join users u on u.id = p.user_id where p.id = ${postId} and p.status = 'open'`;
     const post = p[0];
     if (!post || post.test || post.origin_lat == null || post.dest_lat == null) return 0;
@@ -52,7 +52,7 @@ export async function notifyRouteAlerts(postId: string) {
       const who = post.role === "rider" ? "탑승자" : "운전자";
       sent += await sendPush(uid, {
         title: `내 경로에 새 ${who} 글이 올라왔어요`,
-        body: pushText.cut(`${post.origin} → ${post.dest}`, 80),
+        body: pushText.cut(`${post.origin} → ${post.dest}${String(post.note ?? "").trim() ? ` · ${String(post.note).replace(/\s+/g, " ").trim()}` : ""}`, 120),
         url: `/?p=${post.id}`,
         tag: `alert-${post.id}`,
       });

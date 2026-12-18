@@ -13,7 +13,7 @@ import { suppressedNow, unsubUrl } from "./unsub";
  * - 대상: 출발지가 탑승자 출발지에서 3km 안인 운전자(도착 방향은 보지 않음, 2026-11-30 사용자 지시 '도착 방향은 무시').
  *   앱 진행 중 운전자 글 + 워프 정기카풀 운전자(자택 기준), 가까운 순, 같은 사람은 한 번.
  * - 메일은 아직 가입을 마치지 않은 운전자(비번 미설정·계정 없는 워프)에게만 — 가입한 운전자는 앱 알림(notifyMatches)으로 받는다.
- * - 한 글당 최대 PER_POST명, 같은 운전자는 20시간에 한 통, 하루 전체 DAILY_CAP통. 아침 8시~밤 9시, 10분에 한 번 글 POSTS_PER_RUN개.
+ * - 한 글당 최대 PER_POST명, 같은 운전자는 20시간에 한 통, 하루 전체 DAILY_CAP통. 정기카풀 글은 아침 8시~밤 9시, 1회 카풀 글은 밤에도, 10분에 한 번 글 POSTS_PER_RUN개.
  * - 아이폰 메일·반송 많은 도메인·반송된 주소·수신거부·탈퇴 주소는 뺀다. 버튼은 14일 1회용 링크(비번 설정 뒤 그 글이 열림).
  * - 끄기: settings `rider_mail_off`에 아무 값이나 넣으면 멈춘다.
  */
@@ -38,9 +38,10 @@ function when(p: Record<string, unknown>) {
   return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${k.getUTCHours()}:${String(k.getUTCMinutes()).padStart(2, "0")} 출발`;
 }
 
-function mailBody(o: { to: string; code: string; dongName: string; origin: string; oArea: string; dest: string; dArea: string; when: string; km: number; price: number; link: string }) {
+function mailBody(o: { to: string; code: string; dongName: string; origin: string; oArea: string; dest: string; dArea: string; when: string; km: number; price: number; note: string; link: string }) {
   const title = `${o.dongName}에서 같은 길로 가실 탑승자가 카풀을 찾고 있어요`;
   const fare = o.price > 0 ? `편도 ${o.price.toLocaleString("ko-KR")}원` : "비용은 대화로 정해요";
+  const noteHtml = o.note ? esc(o.note).replace(/\n/g, "<br>") : "";
   const row = (k: string, v: string) => `<tr><td style="padding:3px 12px 3px 0;color:#6B7684;white-space:nowrap">${k}</td><td style="padding:3px 0">${v}</td></tr>`;
   const html = `<div style="background:#F5F7FA;padding:24px 12px;font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#191F28">
 <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:28px 24px">
@@ -52,6 +53,7 @@ ${row("출발", `<b>${esc(o.origin)}</b><br><span style="color:#6B7684;font-size
 ${row("도착", `<b>${esc(o.dest)}</b><br><span style="color:#6B7684;font-size:13px">${esc(o.dArea)}</span>`)}
 ${row("일시", esc(o.when))}
 ${row("희망 비용", esc(fare))}
+${noteHtml ? row("하고 싶은 말", noteHtml) : ""}
 </tbody></table>
 <p style="margin:0 0 20px;font-size:15px;line-height:1.7">같은 길로 출퇴근하신다면 함께 가 보세요. 차량 실비(기름값·통행료)를 나눠 내는 카풀이라 출퇴근 비용 부담을 덜 수 있어요.</p>
 <a href="${o.link}" style="display:block;text-align:center;background:#2F6BFF;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px;border-radius:12px">이 카풀 보러 가기</a>
@@ -63,7 +65,7 @@ ${row("희망 비용", esc(fare))}
 <p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#8B95A1">버튼 링크는 14일 동안 쓸 수 있어요. 이런 안내를 그만 받으시려면 <a href="${unsubUrl(o.to)}" style="color:#8B95A1">수신거부</a>, 개인정보 삭제·탈퇴는 <a href="${SITE_URL}/?leave=1" style="color:#8B95A1">여기</a>에서 신청할 수 있어요.</p>
 ${privacyNoticeHtml(`${SITE_URL}/?leave=1`)}
 </div></div>`;
-  const text = `${title}\n\n출발: ${o.origin} (${o.oArea}, 회원님 출발지에서 약 ${o.km}km)\n도착: ${o.dest} (${o.dArea})\n일시: ${o.when}\n희망 비용: ${fare}\n\n같은 길로 출퇴근하신다면 함께 가 보세요. 차량 실비를 나눠 내는 카풀이에요.\n이 카풀 보러 가기: ${o.link}\n\n아직 모두의카풀 비밀번호를 정하지 않으셨어요. 위 링크를 누르고 비밀번호만 정하시면 바로 이 글을 볼 수 있어요.\n수신거부: ${unsubUrl(o.to)}\n개인정보 삭제·탈퇴: ${SITE_URL}/?leave=1\n\n${PRIVACY_NOTICE}`;
+  const text = `${title}\n\n출발: ${o.origin} (${o.oArea}, 회원님 출발지에서 약 ${o.km}km)\n도착: ${o.dest} (${o.dArea})\n일시: ${o.when}\n희망 비용: ${fare}\n${o.note ? `하고 싶은 말: ${o.note}\n` : ""}\n같은 길로 출퇴근하신다면 함께 가 보세요. 차량 실비를 나눠 내는 카풀이에요.\n이 카풀 보러 가기: ${o.link}\n\n아직 모두의카풀 비밀번호를 정하지 않으셨어요. 위 링크를 누르고 비밀번호만 정하시면 바로 이 글을 볼 수 있어요.\n수신거부: ${unsubUrl(o.to)}\n개인정보 삭제·탈퇴: ${SITE_URL}/?leave=1\n\n${PRIVACY_NOTICE}`;
   return { subject: `[모두의카풀] ${title}`, html, text };
 }
 
@@ -112,7 +114,7 @@ async function nearDrivers(p: Record<string, unknown>, limit: number): Promise<N
 /** 글 하나 처리: 보낸 수 */
 async function sendForPost(postId: string, budget: number, deadline: number): Promise<number> {
   const sql = db();
-  const [p] = await sql`select p.id, p.user_id, p.origin, p.dest, p.origin_area, p.dest_area, p.regular, p.days, p.time_go, p.depart_at, p.price,
+  const [p] = await sql`select p.id, p.user_id, p.origin, p.dest, p.origin_area, p.dest_area, p.regular, p.days, p.time_go, p.depart_at, p.price, p.note,
       p.origin_lat, p.origin_lng
     from posts p where p.id = ${postId}`;
   if (!p) return 0;
@@ -151,7 +153,7 @@ async function sendForPost(postId: string, budget: number, deadline: number): Pr
     const mail = mailBody({
       to: email, code: String(u.member_code ?? ""), dongName: dong(String(p.origin_area ?? ""), String(p.origin)),
       origin: String(p.origin), oArea: String(p.origin_area ?? ""), dest: String(p.dest), dArea: String(p.dest_area ?? ""),
-      when: when(p), km: Math.max(0.1, Math.round(m.homeKm * 10) / 10), price: Number(p.price) || 0, link,
+      when: when(p), km: Math.max(0.1, Math.round(m.homeKm * 10) / 10), price: Number(p.price) || 0, note: String(p.note ?? "").trim().slice(0, 300), link,
     });
     const ok = await deliver({ kind: KIND, category: "transactional", to: email, userId: String(u.id), ...mail }).catch(() => false);
     if (ok) sent += 1;
@@ -165,7 +167,8 @@ export async function maybeRunRiderMail() {
   if (Date.now() - lastTry < 120_000) return;
   lastTry = Date.now();
   const h = kstHour();
-  if (h < 8 || h >= 21) return;
+  // 2026-12-19 사용자 지시: 시간 규칙(아침 8시~밤 9시)은 정기카풀에만. 1회 카풀은 밤에도 메일·앱 알림(문자 등 방해 큰 연락만 주의)
+  const night = h < 8 || h >= 21;
   const sql = db();
   if ((await sql`select 1 from settings where key = 'rider_mail_off' limit 1`).length) return;
   const claim = await sql`insert into settings (key, value) values ('rider_mail_at', ${String(Date.now())})
@@ -182,6 +185,7 @@ export async function maybeRunRiderMail() {
       where p.role = 'rider' and p.rider_mail_at is null and p.status <> 'closed' and not coalesce(p.demo, false)
         and not u.test and u.withdrawn_at is null and not u.blocked
         and p.origin_lat is not null and p.dest_lat is not null and (p.regular or p.depart_at > now())
+        and (not ${night} or not p.regular)
         -- 올라온 지 3일 안의 새 글만(2026-12-07 사용자 지시: 한 달 전 워프 글까지 '새로 올렸어요'로 가던 문제)
         and p.created_at > now() - interval '3 days'
       order by p.created_at desc limit ${POSTS_PER_RUN})

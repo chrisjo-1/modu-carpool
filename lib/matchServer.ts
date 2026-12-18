@@ -191,6 +191,9 @@ export async function notifyMatches(postId: string) {
   const { mine, items } = await matchesFor(postId);
   if (!mine) return 0;
   const sql = db();
+  // 글쓴이가 '하고 싶은 말'에 적은 중요한 내용을 알림에도 함께 보낸다(2026-12-19 사용자 지시)
+  const noteRow = await sql`select note from posts where id = ${postId}`;
+  const note = String(noteRow[0]?.note ?? "").replace(/\s+/g, " ").trim();
   let sent = 0;
   for (const m of items) {
     if (m.warp || !m.userId) continue; // 워프 회원(앱 가입 전)은 알림 대상이 아님
@@ -205,7 +208,7 @@ export async function notifyMatches(postId: string) {
     await sendPush(m.userId, {
       // 요일·시간까지 맞는 상대에게는 그렇게 알린다(2026-12-01 자동 등록과 함께)
       title: m.timeFit ? `요일·시간도 맞는 ${who} 카풀이 올라왔어요` : `같은 길 ${who} 카풀이 새로 올라왔어요`,
-      body: `매칭 ${m.chance}% · ${mine.origin} → ${mine.dest}`,
+      body: `매칭 ${m.chance}% · ${mine.origin} → ${mine.dest}${note ? ` · 하고 싶은 말: ${note}` : ""}`.slice(0, 160),
       url: `/?p=${mine.id}`,
       tag: `match-${mine.id}`,
     });
