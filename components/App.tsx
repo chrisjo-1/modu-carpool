@@ -1,4 +1,5 @@
 "use client";
+import SajuButton from "@/components/SajuButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearNotifications } from "@/lib/notifyClear";
 import { sendVisit } from "@/lib/visitClient";
@@ -697,11 +698,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
             <p className="text-xl font-bold leading-tight">{t("모두의카풀")}</p>
             <p className={`text-[13px] leading-tight ${xmas ? "font-semibold text-xmas" : "text-sub"}`}>{xmas ? `🎄 ${t("메리 크리스마스, 따뜻한 카풀 되세요")}` : t(slogan)}</p>
           </div>
-          {tab === "home" && user && !user.test && (
-            <button type="button" data-block-id="B575" data-block-name="오늘의 사주 보기" aria-label={t("오늘의 사주 보기")} onClick={() => window.dispatchEvent(new Event("modu:saju"))} className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-ink active:bg-bg">
-              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /><path d="M17 3v3M15.5 4.5h3" /></svg>
-            </button>
-          )}
+          {tab === "home" && user && !user.test && <SajuButton />}
           {user && <AlertBell toast={setToastMsg} />}
           {(tab === "home" || tab === "post") && <RoleSwitch user={user ?? null} onUser={setUser} toast={setToastMsg} onGoProfile={() => { setOpen(null); setTab("me"); }} />}
         </header>
