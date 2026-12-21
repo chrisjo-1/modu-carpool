@@ -7,6 +7,12 @@ const ilJin = (date: string) => {
   return `${STEM_KO[STEM_HANJA.indexOf(g[0])]}${BRANCH_KO[BRANCH_HANJA.indexOf(g[1])]}일`;
 };
 
+/** 그 날짜 일진의 천간 번호(0~9). 고정 문구가 나의 일간과의 관계로 풀이를 고를 때 쓴다. */
+export const dayStemOf = (date: string): number => {
+  const [y, m, d] = date.split("-").map(Number);
+  return STEM_HANJA.indexOf(Solar.fromYmd(y, m, d).getLunar().getDayInGanZhi()[0]);
+};
+
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 /** Claude로 일간 10개를 한 번에 만든다. 키가 없거나 실패하면 null(고정 문구로 대신). */

@@ -1,7 +1,8 @@
-import { fixedSaju, periodKey, STEM_KO, WHENS, type When } from "@/lib/saju";
+import { periodKey, STEM_KO, WHENS, type When } from "@/lib/saju";
+import { fixedSaju } from "@/lib/sajuFixed";
 import { pickFun } from "@/lib/sajuFun";
 import { getSajuExtra } from "@/lib/sajuExtraServer";
-import { generateSaju } from "@/lib/sajuServer";
+import { dayStemOf, generateSaju } from "@/lib/sajuServer";
 import { db, ensureSchema, fail, json } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,10 @@ export async function GET(req: Request) {
     let rows = await sql`select data from saju_fortunes2 where period = ${key} and stem = ${stem}`;
     if (!rows.length) {
       const gen = await generateSaju(when, dates);
+      let ds: number | undefined;
+      try { ds = dayStemOf(dates[0]); } catch { ds = undefined; }
       for (let i = 0; i < 10; i++) {
-        const f = gen ? gen[i] : fixedSaju(key, i);
+        const f = gen ? gen[i] : fixedSaju(key, i, when, ds);
         await sql`insert into saju_fortunes2 (period, stem, data, src) values (${key}, ${i}, ${JSON.stringify(f)}::jsonb, ${gen ? "ai" : "fixed"}) on conflict do nothing`;
       }
       rows = await sql`select data from saju_fortunes2 where period = ${key} and stem = ${stem}`;
