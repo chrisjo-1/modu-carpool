@@ -5,6 +5,7 @@ const MatchButton = dynamic(() => import("./MatchSheet").then((m) => m.MatchButt
 const AdminMatchButton = dynamic(() => import("./AdminMatch").then((m) => m.AdminMatchButton), { ssr: false });
 const AdminPostTools = dynamic(() => import("./AdminMatch").then((m) => m.AdminPostTools), { ssr: false });
 const WithMe = dynamic(() => import("./WithMe"), { ssr: false });
+const PostRouteMap = dynamic(() => import("./PostRouteMap"), { ssr: false, loading: () => <div className="h-[220px] animate-pulse rounded-2xl bg-bg" aria-hidden /> });
 const NoteSend = dynamic(() => import("./Notes").then((m) => m.NoteSend), { ssr: false });
 import dynamic from "next/dynamic";
 import FareCard from "./Fare";
@@ -714,6 +715,9 @@ export function PostDetail({
           {post.cost === "fixed" && <div className="flex justify-between"><dt className="text-sub">{t("희망금액(1회)")}</dt><dd className="num font-semibold text-warn">{money(post.price ?? 0, lang)}</dd></div>}
           <div className="flex justify-between"><dt className="text-sub">{post.role === "driver" ? t("운전자입니다") : t("탑승자입니다")}</dt><dd>{user && !sample && post.ownerId ? <button data-block-id="B017" data-block-name="작성자 프로필" className="flex min-h-0 items-center gap-2 font-semibold underline decoration-line underline-offset-4" onClick={() => onProfile(post.ownerId as string)}><Avatar src={post.ownerPhoto} name={post.owner} role={post.role} size={32} />{post.owner}<TierBadge tier={post.ownerTier} /></button> : <span className="flex items-center gap-2 font-semibold"><Avatar src={post.ownerPhoto} name={post.owner} role={post.role} size={32} />{post.owner}<TierBadge tier={post.ownerTier} /></span>}</dd></div>
         </dl>
+        {post.originLat != null && post.originLng != null && (
+          <PostRouteMap o={[post.originLat, post.originLng]} d={post.destLat != null && post.destLng != null ? [post.destLat, post.destLng] : null} role={post.role} />
+        )}
         {post.originLat != null && post.originLng != null && (
           <a data-block-id="B014" data-block-name="출발 위치 지도" href={`https://map.kakao.com/link/map/${encodeURIComponent(post.origin)},${post.originLat},${post.originLng}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-2xl bg-bg px-4 text-[15px] font-semibold text-ink">
             {t("출발 위치 지도에서 보기")} {Icon.arrow()}
