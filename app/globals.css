@@ -73,3 +73,6 @@ button[aria-busy="true"].bg-white::after { border-color: #2F6BFF; border-left-co
 @keyframes xmas-fall { from { transform: translate3d(0, -4vh, 0); opacity: 0; } 10% { opacity: .9; } to { transform: translate3d(var(--dx, 0px), 104vh, 0); opacity: .2; } }
 .xmas-flake { position: absolute; top: 0; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1px #BFD6F6, 0 0 4px 1px rgba(147, 187, 240, .55); animation: xmas-fall linear infinite; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .xmas-snow { display: none; } }
+.ny-band { background: repeating-linear-gradient(90deg, #E3B341 0 16px, #FFFFFF 16px 22px, #C8352E 22px 38px, #FFFFFF 38px 44px); }
+.ny-bit { position: absolute; top: 0; border-radius: 2px; animation: xmas-fall linear infinite; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .ny-confetti { display: none; } }

@@ -13,7 +13,7 @@ export default {
         lc: "var(--lc, #101B33)", lcSoft: "var(--lc-soft, #EEF0F5)", lcInk: "var(--lc-ink, #FFFFFF)",
         mind: "#EC4899", mindSoft: "#FFF0F6", mindInk: "#BE185D",
         // 오늘의 사주 전용: 파랑(운전자색) 대신 산뜻한 복숭아 코랄(2026-12-17 사용자 지시)
-        xmas: "#C8352E", xmasGreen: "#1E7B4B", xmasSoft: "#FDECEA", saju: "#E2552B", sajuSoft: "#FFF1EA", sajuInk: "#B8401D",
+        xmas: "#C8352E", newyear: "#B45309", newyearSoft: "#FEF3C7", xmasGreen: "#1E7B4B", xmasSoft: "#FDECEA", saju: "#E2552B", sajuSoft: "#FFF1EA", sajuInk: "#B8401D",
       },
       fontFamily: { sans: ["Pretendard Variable", "Pretendard", "system-ui", "sans-serif"] },
       boxShadow: { card: "0 1px 2px rgba(16,20,28,.04), 0 8px 24px rgba(16,20,28,.06)" },

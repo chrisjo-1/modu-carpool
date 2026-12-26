@@ -20,7 +20,7 @@ import { setPushGateState } from "@/lib/pushGate";
 import { Bubble, HintContext, Icon, LangContext, PhotoZoomLayer, Sheet, SkeletonCards, api, setPhotoZoom } from "./ui";
 import { defaultRoleFor, type Place } from "@/lib/types";
 import { isDaumMail } from "@/lib/kakaoMailShape";
-import { xmasActive, type XmasMode } from "@/lib/christmas";
+import { seasonOf, type XmasMode } from "@/lib/christmas";
 
 type Tab = "home" | "post" | "subway" | "chat" | "me";
 
@@ -55,6 +55,7 @@ const MailGate = dynamic(() => import("./MailGate"), { ssr: false });
 const FortunePopup = dynamic(() => import("./FortunePopup"), { ssr: false });
 const InstallGate = dynamic(() => import("./InstallGate"), { ssr: false });
 const ChristmasLayer = dynamic(() => import("./ChristmasLayer"), { ssr: false });
+const NewYearLayer = dynamic(() => import("./NewYearLayer"), { ssr: false });
 const LANG_KEY = "modu.lang";
 // 마지막으로 받은 카풀 목록(하루 안 것만). 앱을 열면 먼저 보여 주고, 서버 목록이 오면 바꾼다.
 const POSTS_CACHE = "modu.posts";
@@ -569,11 +570,14 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
   }, []);
   const booted = checked && loaded && screenRestored;
   // 크리스마스 꾸밈: 기간(한국 날짜) 안이거나 관리자가 켰을 때만. 끝나면 저절로 꺼진다.
-  const xmas = checked && xmasActive(xmasMode);
+  const season = checked ? seasonOf(xmasMode) : null;
+  const xmas = season === "xmas";
+  const newYear = season === "newyear";
   useEffect(() => {
     if (xmas) document.documentElement.dataset.xmas = "1";
+    else if (newYear) document.documentElement.dataset.xmas = "2";
     else delete document.documentElement.dataset.xmas;
-  }, [xmas]);
+  }, [xmas, newYear]);
   // 본문을 보여도 되는 시점: 준비가 끝났거나 3초가 지났을 때. 같은 탭에서 처음 본 뒤에는 표시 기록을 남긴다.
   useEffect(() => {
     if (!(booted || splashTimedOut)) return;
@@ -682,6 +686,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
           </p>
         )}
         {xmas && <ChristmasLayer />}
+        {newYear && <NewYearLayer />}
         {user && <VerifyBanner user={user} toast={setToastMsg} />}
         <header className="flex items-start gap-3 px-5 pb-2 pt-5">
           <span aria-hidden className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand">
@@ -693,10 +698,11 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
                 <circle cx="29" cy="6" r="4" fill="#FFFFFF" stroke="#E3E8F0" />
               </svg>
             )}
+            {newYear && <span data-block-id="C508" data-block-name="로고 새해 표시" aria-hidden className="absolute -right-3 -top-2 rounded-full bg-newyear px-1.5 py-px text-[10px] font-bold leading-none text-white">2027</span>}
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xl font-bold leading-tight">{t("모두의카풀")}</p>
-            <p className={`text-[13px] leading-tight ${xmas ? "font-semibold text-xmas" : "text-sub"}`}>{xmas ? `🎄 ${t("메리 크리스마스, 따뜻한 카풀 되세요")}` : t(slogan)}</p>
+            <p className={`text-[13px] leading-tight ${xmas ? "font-semibold text-xmas" : newYear ? "font-semibold text-newyear" : "text-sub"}`}>{xmas ? `🎄 ${t("메리 크리스마스, 따뜻한 카풀 되세요")}` : newYear ? `🎆 ${t("2027 새해 복 많이 받으세요")}` : t(slogan)}</p>
           </div>
           {tab === "home" && user && !user.test && <SajuButton />}
           {user && <AlertBell toast={setToastMsg} />}
