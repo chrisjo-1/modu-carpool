@@ -5,7 +5,7 @@ import { SITE_URL as SITE } from "./site";
 import { APPLE_MAIL_DOMAINS } from "./appleMail";
 
 /** 발송 대상 그룹(화면에서 고르는 3개) + 예전 캠페인이 쓰던 대상(표시용으로만 남김) */
-export type Segment = "members" | "pw_unset" | "warp_unjoined" | "new_warp" | "legacy_joined" | "legacy_unjoined";
+export type Segment = "members" | "pw_unset" | "warp_unjoined" | "new_warp" | "legacy_joined" | "legacy_unjoined" | "new_warp_unjoined" | "old_warp_unjoined";
 export const SEGMENTS: [Segment, string][] = [
   ["members", "현재 모두의카풀 가입자"],
   ["pw_unset", "코드 있음 · 모두의카풀 비번 미설정"],
@@ -16,6 +16,9 @@ export const SEGMENT_LABEL: Record<string, string> = {
   new_warp: "신워프 회원 (모두의카풀로 이전 완료)",
   legacy_joined: "구워프 회원 이전 완료",
   legacy_unjoined: "구워프 미가입자 (이메일 있음)",
+  // 2026-12-27 개인정보 삭제·워프 탈퇴 안내(신워프/구워프 따로): 화면 목록에는 안 보이고 API·SQL로만 쓴다
+  new_warp_unjoined: "신워프 임시가입 (비번 미설정)",
+  old_warp_unjoined: "구워프 미가입자 (신워프 제외)",
 };
 
 /** marketing: 광고성 메일이면 true. subject: 같은 제목을 이미 받은 주소는 뺀다. segments: 고른 그룹(하나 이상, 같은 사람은 한 번만). */
@@ -70,8 +73,8 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
   const exc: string[] = a.exceptCampaigns ?? [];
   const recentN = Math.max(0, Math.floor(Number(a.recentN ?? 0)));
   const has = (s: Segment) => a.segments.includes(s);
-  const inUsers = has("members") || has("pw_unset") || has("new_warp") || has("legacy_joined");
-  const inLegacy = has("warp_unjoined") || has("legacy_unjoined");
+  const inUsers = has("members") || has("pw_unset") || has("new_warp") || has("legacy_joined") || has("new_warp_unjoined");
+  const inLegacy = has("warp_unjoined") || has("legacy_unjoined") || has("old_warp_unjoined");
   type Row = { user_id: string | null; email: string; code?: string | null };
   const byEmail = new Map<string, Row>();
   const put = (r: Row) => {
@@ -88,6 +91,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
         and (${before}::timestamptz is null or l.imported_at <= ${before}::timestamptz)
         and (
           (${has("warp_unjoined") || has("legacy_unjoined")} and l.matched_user is null and not exists (select 1 from users u where lower(u.email) = lower(l.email_norm)))
+          or (${has("old_warp_unjoined")} and l.src_no not like '신워프%' and l.matched_user is null and not exists (select 1 from users u where lower(u.email) = lower(l.email_norm)))
         )
         and (${cid}::uuid is null or not exists (select 1 from mail_log g where g.campaign_id = ${cid}::uuid and g.to_email = lower(l.email_norm) and not (g.status = 'failed' and g.error like '429%')))
         and (${subj}::text is null or not exists (select 1 from mail_log g3 where g3.to_email = lower(l.email_norm) and g3.subject = ${subj}::text and g3.status = 'sent'))
@@ -113,6 +117,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
           ${has("members")}
           or (${has("pw_unset")} and u.pw_reset_required and exists (select 1 from legacy_members l where l.matched_user = u.id and not l.withdrawn and coalesce(trim(l.warp_id), '') <> ''))
           or (${has("new_warp")} and exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no like '신워프%'))
+          or (${has("new_warp_unjoined")} and u.pw_reset_required and exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no like '신워프%' and not l.withdrawn))
           or (${has("legacy_joined")} and exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no not like '신워프%'))
         )
         and (${recentN}::int = 0 or u.id in (select l9.matched_user from legacy_members l9
@@ -180,7 +185,7 @@ ${paras}
 </div></div>`;
 }
 
-const SELECTABLE = new Set<string>(SEGMENTS.map((x) => x[0]));
+const SELECTABLE = new Set<string>([...SEGMENTS.map((x) => x[0]), "new_warp_unjoined", "old_warp_unjoined"]);
 /** 화면에서 고른 대상 그룹(여러 개 가능). 'segments' 배열 또는 쉼표로 이어 쓴 'segment' 문자열을 받는다. */
 export function parseSegments(b: Record<string, unknown>): Segment[] {
   const raw: unknown[] = Array.isArray(b.segments) ? b.segments : typeof b.segment === "string" ? b.segment.split(",") : [];

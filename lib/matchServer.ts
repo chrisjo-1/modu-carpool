@@ -1,4 +1,5 @@
 import { sameSchool } from "./schools";
+import { matchMailOn, matchReasons, sendMatchMail } from "./matchMail";
 import { sendPush } from "./push";
 import { db } from "./server";
 import { detourOf, km, routeMatch } from "./match";
@@ -185,7 +186,8 @@ export async function matchViewCost() {
 
 /**
  * 새 글이 올라왔을 때: 점수 높은(MATCH_NOTIFY_MIN 이상) 상대 글쓴이에게 알림함·푸시.
- * 한 사람에게 하루 MATCH_NOTIFY_DAILY번까지(오늘 받은 'match-' 알림 수로 센다). 메일은 보내지 않는다(추후 검토).
+ * 한 사람에게 하루 MATCH_NOTIFY_DAILY번까지(오늘 받은 'match-' 알림 수로 센다).
+ * 메일(2026-12-27 사용자 지시): 같은 동네·요일 시간·가는 길 위·같은 학교 등 일치하는 요소가 있으면 점수와 관계없이 가입 회원에게 메일(lib/matchMail.ts).
  */
 export async function notifyMatches(postId: string) {
   const { mine, items } = await matchesFor(postId);
@@ -195,8 +197,15 @@ export async function notifyMatches(postId: string) {
   const noteRow = await sql`select note from posts where id = ${postId}`;
   const note = String(noteRow[0]?.note ?? "").replace(/\s+/g, " ").trim();
   let sent = 0;
+  const mailOn = await matchMailOn();
+  let mails = 0;
   for (const m of items) {
     if (m.warp || !m.userId) continue; // 워프 회원(앱 가입 전)은 알림 대상이 아님
+    // 같은 동네이거나 일치하는 요소가 있으면 메일(한 글에 최대 15통)
+    if (mailOn && mails < 15) {
+      const why = matchReasons(mine, m, MATCH_NOTIFY_MIN);
+      if (why.length && (await sendMatchMail(m.userId, mine, why).catch(() => false))) mails++;
+    }
     if (m.chance < MATCH_NOTIFY_MIN) continue;
     const today = await sql`select count(*)::int as n from user_alerts where user_id = ${m.userId} and tag like 'match-%'
       and created_at >= date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'`;

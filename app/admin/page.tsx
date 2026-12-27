@@ -44,6 +44,7 @@ const AdminChatBanner = dynamic(() => import("@/components/admin/ChatBanner"), {
 const AdminPopups = dynamic(() => import("@/components/admin/Popups"), { ssr: false });
 const AdminRepost = dynamic(() => import("@/components/admin/Repost"), { ssr: false });
 const AdminChristmas = dynamic(() => import("@/components/admin/Christmas"), { ssr: false });
+const AdminRetention = dynamic(() => import("@/components/admin/Retention"), { ssr: false });
 const AdminInstall = dynamic(() => import("@/components/admin/Install"), { ssr: false });
 const AdminBubbles = dynamic(() => import("@/components/admin/Bubbles"), { ssr: false });
 const AdminCallHistory = dynamic(() => import("@/components/admin/CallHistory"), { ssr: false });
@@ -606,7 +607,7 @@ export default function Admin() {
       {tab === "pools" && <AdminWarpPools />}
       {tab === "warpsync" && <AdminWarpSync />}
       {notifyUser && <NotifyModal target={{ userId: String(notifyUser.id), label: `${notifyUser.name || "-"} · ${notifyUser.email}` }} onClose={() => setNotifyUser(null)} />}
-      {tab === "site" && <><AdminSite /><AdminInstall /><AdminRepost /><AdminChristmas /><AdminPopups /><AdminBanners /><AdminChatBanner /><AdminBubbles /></>}
+      {tab === "site" && <><AdminSite /><AdminInstall /><AdminRepost /><AdminChristmas /><AdminRetention /><AdminPopups /><AdminBanners /><AdminChatBanner /><AdminBubbles /></>}
       {tab === "docs" && <AdminDocs />}
       {tab === "radius" && <AdminRadius />}
       {tab === "models" && <AdminModels />}

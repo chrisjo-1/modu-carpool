@@ -9,6 +9,7 @@ import { maybeExpireNotes } from "@/lib/notes";
 import { maybeRunRiderMail } from "@/lib/riderMail";
 import { maybeRunAutoPosts } from "@/lib/autoPost";
 import { maybeRunContactReveal } from "@/lib/contactReveal";
+import { maybeRunRequestRescue } from "@/lib/requestRescue";
 import { maybeFillWarpGeo } from "@/lib/warpPool";
 import { driverTier } from "@/lib/types";
 import { notifyRouteAlerts } from "@/lib/alerts";
@@ -215,6 +216,7 @@ export async function GET(req: Request) {
     after(() => maybeRunRiderMail().catch((e) => console.error("[rider-mail]", e)));
     after(() => maybeRunAutoPosts().catch((e) => console.error("[auto-post]", e)));
     after(() => maybeRunContactReveal().catch((e) => console.error("[contact-reveal]", e)));
+    after(() => maybeRunRequestRescue().catch((e) => console.error("[request-rescue]", e)));
     after(() => maybeRunSafetyChecks().catch((e) => console.error("[safety-job]", e)));
     after(() => maybeFillWarpGeo().catch((e) => console.error("[warp-geo-job]", e)));
     after(() => maybeRunKakaoJob().catch((e) => console.error("[kakao]", e)));

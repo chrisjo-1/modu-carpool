@@ -204,6 +204,11 @@ export default function Me({
   const [zoom, setZoom] = useState(false);
   const [blocks, setBlocks] = useState<{ id: string; name: string; photo: string }[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pushPrefs, setPushPrefs] = useState<{ news: boolean; match: boolean } | null>(null);
+  useEffect(() => {
+    if (!settingsOpen || !user) return;
+    api<{ news: boolean; match: boolean }>("/api/push/prefs").then((r) => r.ok && setPushPrefs(r.data));
+  }, [settingsOpen, user]);
   const [mailOpen, setMailOpen] = useState(false);
   // 다음·한메일 안내 창의 [메일 바꾸기]나 아래 카드가 메일 바꾸기 창을 바로 연다
   useEffect(() => {
@@ -659,6 +664,20 @@ export default function Me({
                     toast(t("알림을 잠시 껐어요. 10일 넘게 접속하지 않으면 다시 켜져요."));
                   }
                 }} />
+              </div>
+              <div data-block-id="C511" data-block-name="알림 종류 설정" className="space-y-2 rounded-xl border border-line px-4 py-3">
+                <p className="text-[13px] text-sub">{t("카풀 신청·수락, 채팅, 안심동행 알림은 항상 받아요. 아래 소식은 골라서 받을 수 있어요.")}</p>
+                {([["news", "F480", "소식 알림", "오늘의 사주, 주간 요약, 다시 올리기 안내"], ["match", "F481", "같은 길 매칭 알림", "내 길과 맞는 새 카풀이 올라올 때"]] as const).map(([k, id, title, desc]) => (
+                  <label key={k} data-block-id={id} data-block-name={title} className="flex min-h-[44px] items-center justify-between gap-3 text-[15px]">
+                    <span>{t(title)}<span className="block text-[13px] text-sub">{t(desc)}</span></span>
+                    <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#2F6BFF]" disabled={!pushPrefs} checked={pushPrefs ? pushPrefs[k] : true} onChange={async (e) => {
+                      const r = await api<{ news: boolean; match: boolean }>("/api/push/prefs", "PATCH", { [k]: e.target.checked });
+                      if (!r.ok) return toast(t(r.error));
+                      setPushPrefs(r.data);
+                      toast(t(e.target.checked ? "알림을 켰어요." : "알림을 껐어요."));
+                    }} />
+                  </label>
+                ))}
               </div>
               {push.state === "unsupported" && <UnsupportedNotice />}
               <label data-block-id="F208" data-block-name="마케팅 수신" className="flex min-h-[48px] items-center justify-between gap-3 rounded-xl border border-line px-4 text-[15px]">

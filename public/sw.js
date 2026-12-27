@@ -18,7 +18,7 @@ self.addEventListener("push", (e) => {
       tag: d.tag || undefined,
       renotify: !!d.tag,
       image: d.image || undefined,
-      data: { url: d.url || "/" },
+      data: { url: d.url || "/", lid: d.lid || "" },
     })
   );
 });
@@ -26,6 +26,8 @@ self.addEventListener("push", (e) => {
 // 알림을 누르면 열려 있는 창으로 가거나 새로 연다.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  const lid = e.notification.data && e.notification.data.lid;
+  if (lid) e.waitUntil(fetch("/api/push/click", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: lid }), keepalive: true }).catch(() => {}));
   const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {

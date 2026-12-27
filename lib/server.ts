@@ -519,6 +519,28 @@ async function buildSchema(sql: ReturnType<typeof db>) {
   // 답이 늦은 신청에 카카오톡 아이디 알려 주기(2026-12-02, 기본 켜짐) · 알려 준 시각
   await sql`alter table users add column if not exists contact_open boolean not null default true`;
   await sql`alter table requests add column if not exists contact_shown_at timestamptz`;
+  // 응답 없는 신청 구하기(2026-12-27): 48시간 넘게 답이 없을 때 신청자·글쓴이에게 한 번 알린 시각
+  await sql`alter table requests add column if not exists rescue_at timestamptz`;
+  // 웹알림 고도화(2026-12-27): 소식·매칭 알림 종류별 켜기/끄기(신청·채팅·안전은 필수라 항목 없음), 발송·클릭 기록, 매칭 메일 중복 방지
+  await sql`alter table users add column if not exists push_news boolean not null default true`;
+  await sql`alter table users add column if not exists push_match boolean not null default true`;
+  await sql`create table if not exists push_log (
+    id uuid primary key,
+    user_id uuid not null,
+    cat text not null default 'essential',
+    label text not null default '',
+    sent integer not null default 0,
+    skipped text not null default '',
+    created_at timestamptz not null default now(),
+    clicked_at timestamptz)`;
+  await sql`create index if not exists push_log_created_idx on push_log (created_at)`;
+  await sql`create index if not exists push_log_user_day_idx on push_log (user_id, created_at) where cat <> 'essential'`;
+  await sql`create table if not exists match_mail_log (
+    user_id uuid not null,
+    post_id uuid not null,
+    created_at timestamptz not null default now(),
+    primary key (user_id, post_id))`;
+  await sql`create index if not exists match_mail_log_day_idx on match_mail_log (user_id, created_at)`;
   // 로그인 메일 바꾸기(2026-11-17): 새 주소로 보낸 확인 링크, 바꾼 기록(회원 본인·관리자)
   await sql`create table if not exists email_changes (
     token_hash text primary key, user_id uuid not null references users(id) on delete cascade, new_email text not null,
@@ -885,6 +907,8 @@ async function buildSchema(sql: ReturnType<typeof db>) {
 async function maintainData(sql: ReturnType<typeof db>) {
   // 알림함: 30일 지난 것, 사람당 최근 200개 밖의 것은 지운다
   await sql`delete from user_alerts where created_at < now() - interval '30 days'`;
+  await sql`delete from push_log where created_at < now() - interval '60 days'`;
+  await sql`delete from match_mail_log where created_at < now() - interval '60 days'`;
   await sql`delete from user_alerts a using (select id, row_number() over (partition by user_id order by created_at desc) as n from user_alerts) x
     where a.id = x.id and x.n > 200`;
   // 이메일 대기열 워프 글: 30일 안에 계정 이메일이 안 채워지면 지운다(사용자 지시 2026-11-04).
