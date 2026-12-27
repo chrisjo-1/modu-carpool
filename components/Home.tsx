@@ -219,6 +219,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
   // 키워드 필터: 고른 키워드 중 하나라도 붙은 글만 (여러 개 고르면 OR)
   const [q, setQ] = useState("");
   const [regularOnly, setRegularOnly] = useState(false);
+  const [soonInfo, setSoonInfo] = useState(false);
   // [정기카풀]을 눌렀을 때 결과 수를 알림으로 보여 준다(목록이 거의 안 바뀌어 검색이 안 된 줄 아는 일을 막음, 2026-11-12 사용자 지시)
   const regularTapped = useRef(false);
   // 내 글만 모아 보기. 켜면 각 내 글 아래에 매칭률 높은 상대 글을 보여 준다(2026-11-02).
@@ -257,6 +258,11 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     if (s === "near" && !here && hintTap("C932")) return;
     if (s !== "near") {
       setSort(s);
+      // 출발순은 1회성 카풀만 보여 준다(정기카풀 제외) — 안내 팝업, 정기카풀 필터는 끈다.
+      if (s === "soon") {
+        setRegularOnly(false);
+        setSoonInfo(true);
+      }
       return;
     }
     if (here) return setSort("near");
@@ -305,7 +311,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
   // 서버에서 전체 대상으로 거를 조건(2026-11-15 사용자 지시 "정기카풀만 보기가 200건대": 워프 정기카풀 5천여 건이 받아 둔 300건 밖에 있음)
   // 거리순이면 서버도 전체 글을 그 기준으로 정렬(위치는 약 100m 단위로 반올림)
   const nearKey = sort === "near" && here ? `near=${here.lat.toFixed(3)},${here.lng.toFixed(3)}&by=${nearBy}` : "";
-  const sk = [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : "", nearKey].filter(Boolean).join("&");
+  const sk = [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : "", sort === "soon" ? "onetime=1" : "", nearKey].filter(Boolean).join("&");
   const [hits, setHits] = useState<{ q: string; posts: Post[]; total: number } | null>(null);
   const loadingMore = useRef(false);
   useEffect(() => {
@@ -337,6 +343,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
       (p) =>
         (role === "all" || p.role === role) &&
         (!regularOnly || !!p.regular) &&
+        (sort !== "soon" || !p.regular) &&
         (!mineOnly || p.mine) &&
         (regions.size === 0 || postRegions(p).some((r) => regions.has(r))) &&
         // "정기카풀"이라고 검색해도 정기카풀 글이 나오게 한다.
@@ -357,6 +364,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     const live = hit.filter((p) => !over(p));
     const done = hit.filter(over);
     // 가까운 순: 출발 위치가 저장된 글을 거리순으로, 위치가 없는 글은 뒤에 둔다.
+    if (sort === "soon") live.sort((a, b) => a.departAt - b.departAt);
     if (sort === "near" && here) live.sort((a, b) => (far(a) ?? Infinity) - (far(b) ?? Infinity));
     return [...live, ...done];
     // 검색어·필터가 바뀔 때만 다시 계산한다(t는 언어가 바뀌면 달라진다).
@@ -447,6 +455,15 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
             {t("탑승자만")}
           </button>
         </div>
+        {soonInfo && (
+          <div role="dialog" aria-modal="true" aria-label={t("출발순 안내")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-6" onClick={() => setSoonInfo(false)}>
+            <div data-block-id="C514" data-block-name="출발순 안내" className="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-lg" onClick={(e) => e.stopPropagation()}>
+              <p className="text-[16px] font-semibold text-ink">{t("출발순은 1회성 카풀만 보여요")}</p>
+              <p className="mt-1.5 text-[14px] text-sub">{t("정기카풀은 정해진 출발 날짜가 없어서 빼고, 곧 출발하는 1회성 카풀을 가까운 시각 순으로 보여 드려요.")}</p>
+              <button type="button" data-block-id="B596" onClick={() => setSoonInfo(false)} className="mt-4 min-h-[44px] w-full rounded-xl bg-accent text-[15px] font-semibold text-white">{t("확인")}</button>
+            </div>
+          </div>
+        )}
         {regionSoon && (
           <div role="dialog" aria-modal="true" aria-label={t("지역 필터")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-6" onClick={() => setRegionSoon(false)}>
             <div data-block-id="C434" data-block-name="지역 필터 준비 중" className="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-lg" onClick={(e) => e.stopPropagation()}>
@@ -497,7 +514,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
               <CheckBox on={mineOnly} />
               {t("내 글")}
             </button>
-            <button type="button" data-block-id="B002" data-block-name="정기카풀 필터" role="switch" aria-checked={regularOnly} onClick={() => { regularTapped.current = true; setRegularOnly((v) => !v); }} className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-[14px] max-[380px]:px-2 max-[380px]:text-[13px] ${regularOnly ? "border-ink bg-white font-semibold text-ink" : "border-line bg-white text-sub"}`}>
+            <button type="button" data-block-id="B002" data-block-name="정기카풀 필터" role="switch" aria-checked={regularOnly} onClick={() => { regularTapped.current = true; if (sort === "soon") setSort("new"); setRegularOnly((v) => !v); }} className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-[14px] max-[380px]:px-2 max-[380px]:text-[13px] ${regularOnly ? "border-ink bg-white font-semibold text-ink" : "border-line bg-white text-sub"}`}>
               <CheckBox on={regularOnly} />
               {t("정기카풀")}
             </button>
