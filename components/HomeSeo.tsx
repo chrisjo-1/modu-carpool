@@ -66,6 +66,7 @@ export default async function HomeSeo() {
         </p>
       </div>
       <p className="flex flex-wrap gap-x-3 gap-y-1">
+        <a href="/about" className="underline">쉬운 설명서</a>
         <a href="/carpool-app" className="underline">카풀 앱 · 카풀 구하는 법</a>
           <a href="/model" className="underline">공식 모델 모집</a>
         <a href="/carpool" className="underline">지역별 카풀</a>

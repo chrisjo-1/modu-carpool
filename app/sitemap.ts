@@ -17,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/terms`, lastModified: fixed, changeFrequency: "monthly", priority: 0.3 },
     { url: `${SITE_URL}/privacy`, lastModified: fixed, changeFrequency: "monthly", priority: 0.3 },
     { url: `${SITE_URL}/faq`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${SITE_URL}/about`, lastModified: new Date("2026-12-27T00:00:00+09:00"), changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/warp`, lastModified: fixed, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/subway`, lastModified: fixed, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/carpool-app`, lastModified: new Date("2026-11-19T00:00:00+09:00"), changeFrequency: "monthly", priority: 0.9 },
