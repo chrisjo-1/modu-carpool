@@ -1,4 +1,5 @@
 import { PLACE_PICK_MSG } from "@/lib/placeRule";
+import { logPostDeletion } from "@/lib/postLog";
 import { maybeRunWarpSync } from "@/lib/warpSync";
 import { maybeRunAutoMail } from "@/lib/mailAuto";
 import { maybeRunKakaoJob } from "@/lib/kakao";
@@ -434,6 +435,8 @@ export async function DELETE(req: Request) {
   if (!isUuid(id)) return json({ error: "잘못된 요청입니다." }, 400);
   try {
     await ensureSchema();
+    const mine = await db()`select 1 from posts where id = ${id} and user_id = ${me}`;
+    if (mine.length) await logPostDeletion(String(id), "owner");
     await db()`delete from posts where id = ${id} and user_id = ${me}`;
     return json({ ok: true });
   } catch (e) {

@@ -99,11 +99,12 @@ type BlockRow = Flag & { blocker_name: string; blocker_email: string };
 type Stats = {
   users: number; blocked: number; users_normal: number; users_pwreset: number; users_withdrawn: number; users_test: number;
   type_nw: number; type_nwt: number; type_ow: number; type_new: number; data_ow: number; data_nw: number;
-  today_join: number; today_warp_join: number; today_leave: number; today_posts: number; today_msgs: number; today_rooms: number;
+  today_join: number; today_warp_join: number; today_leave: number; today_posts: number; today_post_del: number; today_msgs: number; today_rooms: number;
   posts: number; posts_open: number; posts_progress: number; posts_closed: number;
   requests: number; requests_pending: number; requests_declined: number; accepted: number; reports: number;
 };
-type Info = { db: boolean; stats: Stats | null; userTotal: number; posts: PostRow[]; users: UserRow[]; reports: ReportRow[]; blocks: BlockRow[] };
+type DeletedPost = { id: string; post_id: string; origin: string; dest: string; role: string; regular: boolean; days: string; time_go: string; by: string; deleted_at: number; post_created_at: number | null; email: string | null; name: string | null; test: boolean | null };
+type Info = { db: boolean; deletedPosts: DeletedPost[]; stats: Stats | null; userTotal: number; posts: PostRow[]; users: UserRow[]; reports: ReportRow[]; blocks: BlockRow[] };
 /** 회원 필터(모두 서버에서 전체 회원 대상) */
 type UserFilter = { gen: string; role: string; status: string; origin: string; from: string; to: string; seen: string; has: string; withTest: boolean };
 /** 회원 타입: 신워프 명단 연결(비번 설정 전이면 임시가입) · 구워프 명단 연결 · 직접 가입 */
@@ -158,7 +159,7 @@ export default function Admin() {
     const qs = new URLSearchParams({ q: query, sort: sortRef.current, gender: f.gen, role: f.role, status: f.status, origin: f.origin, from: f.from, to: f.to, seen: f.seen, has: f.has, withTest: f.withTest ? "1" : "" });
     const a = await fetch(`/api/admin?${qs}`).then((r) => r.json()).catch(() => ({ admin: false }));
     if (!a.admin) return setState("gate");
-    setInfo({ db: !!a.db, stats: a.stats ?? null, userTotal: Number(a.userTotal ?? 0), posts: a.posts ?? [], users: a.users ?? [], reports: a.reports ?? [], blocks: a.blocks ?? [] });
+    setInfo({ db: !!a.db, deletedPosts: a.deletedPosts ?? [], stats: a.stats ?? null, userTotal: Number(a.userTotal ?? 0), posts: a.posts ?? [], users: a.users ?? [], reports: a.reports ?? [], blocks: a.blocks ?? [] });
     setState("in");
   }, []);
   useEffect(() => {
@@ -300,7 +301,7 @@ export default function Admin() {
           {([
             ["오늘 가입", `${(s.today_join ?? 0).toLocaleString()}명`, `워프 회원 비번 설정 ${(s.today_warp_join ?? 0).toLocaleString()}명 별도`],
             ["오늘 탈퇴", `${(s.today_leave ?? 0).toLocaleString()}명`, "개인정보만 삭제는 제외"],
-            ["오늘 등록 글", `${(s.today_posts ?? 0).toLocaleString()}건`, "테스트·임시글 제외"],
+            ["오늘 등록 글", `${(s.today_posts ?? 0).toLocaleString()}건`, `테스트·임시글 제외${(s.today_post_del ?? 0) > 0 ? ` · 삭제됨 ${s.today_post_del}건 별도` : ""}`],
             ["오늘 채팅", `${(s.today_msgs ?? 0).toLocaleString()}건`, `대화방 ${(s.today_rooms ?? 0).toLocaleString()}개 · 메시지 기준`],
           ] as [string, string, string][]).map(([k, v, sub]) => (
             <div key={k} data-block-id="C512" data-block-name={`오늘 ${k}`} className="rounded-2xl border border-line bg-white p-4 shadow-card">
@@ -375,6 +376,26 @@ export default function Admin() {
             </table>
             {(info?.posts ?? []).length === 0 && <p className="py-6 text-center text-sub">글이 없습니다.</p>}
           </div>
+          {(info?.deletedPosts ?? []).length > 0 && (
+            <div data-block-id="C513" data-block-name="삭제된 글" className="mt-6">
+              <h3 className="text-sm font-semibold">삭제된 글 · 최근 60일 <span className="font-normal text-sub">(본인 또는 관리자가 지운 글, 내용 요약만 보관)</span></h3>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full min-w-[820px] text-left text-sm text-sub">
+                  <tbody className="divide-y divide-line">
+                    {(info?.deletedPosts ?? []).map((d) => (
+                      <tr key={d.id}>
+                        <td className="px-2 py-2">{d.origin} → {d.dest}</td>
+                        <td className="num px-2 py-2">{d.regular ? `정기 ${d.days} ${d.time_go}` : "1회"}</td>
+                        <td className="px-2 py-2">{d.role === "driver" ? "운전자" : "탑승자"}</td>
+                        <td className="px-2 py-2">{d.name ?? "—"} <span>{d.email ?? ""}</span>{d.test && <span className="ml-1 text-xs">(테스트)</span>}</td>
+                        <td className="num whitespace-nowrap px-2 py-2"><span className="rounded-full bg-warnSoft px-2 py-0.5 text-xs font-semibold text-warn">{d.by === "admin" ? "관리자 삭제" : "본인 삭제"}</span> {day(d.deleted_at)}{d.post_created_at ? ` · 등록 ${day(d.post_created_at)}` : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </section>
       )}
 

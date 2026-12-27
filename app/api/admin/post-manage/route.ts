@@ -1,4 +1,5 @@
 import { logOps } from "@/lib/opsLog";
+import { logPostDeletion } from "@/lib/postLog";
 import { body, currentUserId, db, ensureSchema, fail, isAdminMember, isUuid, json } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,7 @@ export async function POST(req: Request) {
       await sql`update warp_sync_items set status = 'excluded', stage = 'skip', post_id = null,
           note = ${`관리자 삭제(앱)${memo ? ` · ${memo}` : ""}`.slice(0, 120)}, updated_at = now() where post_id = ${b.postId}`;
       await sql`update warp_pools set post_id = null where post_id = ${b.postId}`;
+      await logPostDeletion(String(b.postId), "admin");
       await sql`delete from posts where id = ${b.postId}`;
       await logOps("admin", "앱에서 글 삭제", what, `앱 관리자 ${String(me).slice(0, 8)}`);
       return json({ ok: true });

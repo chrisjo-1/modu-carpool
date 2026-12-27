@@ -535,6 +535,12 @@ async function buildSchema(sql: ReturnType<typeof db>) {
     clicked_at timestamptz)`;
   await sql`create index if not exists push_log_created_idx on push_log (created_at)`;
   await sql`create index if not exists push_log_user_day_idx on push_log (user_id, created_at) where cat <> 'essential'`;
+  // 삭제된 카풀 글 기록(2026-12-27 사용자 지시 '본인이 삭제한 글도 관리자 최근 글에서 표시'): 글 내용 요약만, 60일 뒤 지움(maintainData)
+  await sql`create table if not exists post_deletions (
+    id bigserial primary key, post_id uuid not null, user_id uuid, origin text not null default '', dest text not null default '',
+    role text not null default '', regular boolean not null default false, days text not null default '', time_go text not null default '',
+    depart_at timestamptz, post_created_at timestamptz, by text not null default 'owner', deleted_at timestamptz not null default now())`;
+  await sql`create index if not exists post_deletions_at_idx on post_deletions (deleted_at)`;
   await sql`create table if not exists match_mail_log (
     user_id uuid not null,
     post_id uuid not null,
@@ -908,6 +914,7 @@ async function maintainData(sql: ReturnType<typeof db>) {
   // 알림함: 30일 지난 것, 사람당 최근 200개 밖의 것은 지운다
   await sql`delete from user_alerts where created_at < now() - interval '30 days'`;
   await sql`delete from push_log where created_at < now() - interval '60 days'`;
+  await sql`delete from post_deletions where deleted_at < now() - interval '60 days'`;
   await sql`delete from match_mail_log where created_at < now() - interval '60 days'`;
   await sql`delete from user_alerts a using (select id, row_number() over (partition by user_id order by created_at desc) as n from user_alerts) x
     where a.id = x.id and x.n > 200`;

@@ -1,4 +1,5 @@
 import { logOps } from "@/lib/opsLog";
+import { logPostDeletion } from "@/lib/postLog";
 import { driverTier } from "@/lib/types";
 import { sendSuspendMail } from "@/lib/mail";
 import { authEnabled, body, carPhotoUrl, checkAdminPassword, clearCookie, clientIp, db, ensureSchema, fail, hasDb, isAdmin, isUuid, json, photoUrl, refreshAdminSession, setAdminSession, setUserSession, text } from "@/lib/server";
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
       (select count(*)::int from users where not test and join_source = '' and pw_at is not null and (pw_at at time zone 'Asia/Seoul')::date = (now() at time zone 'Asia/Seoul')::date) as today_warp_join,
       (select count(*)::int from users where not test and withdrawn_at is not null and (withdrawn_at at time zone 'Asia/Seoul')::date = (now() at time zone 'Asia/Seoul')::date) as today_leave,
       (select count(*)::int from posts p join users u on u.id = p.user_id where not u.test and not p.demo and (p.created_at at time zone 'Asia/Seoul')::date = (now() at time zone 'Asia/Seoul')::date) as today_posts,
+      (select count(*)::int from post_deletions d join users u on u.id = d.user_id where not u.test and (d.deleted_at at time zone 'Asia/Seoul')::date = (now() at time zone 'Asia/Seoul')::date) as today_post_del,
       (select count(*)::int from messages m join users u on u.id = m.user_id where not u.test and (m.created_at at time zone 'Asia/Seoul')::date = (now() at time zone 'Asia/Seoul')::date) as today_msgs,
       (select count(distinct m.request_id)::int from messages m join users u on u.id = m.user_id where not u.test and (m.created_at at time zone 'Asia/Seoul')::date = (now() at time zone 'Asia/Seoul')::date) as today_rooms,
       (select count(*)::int from users u where not u.test and u.withdrawn_at is null and not u.pw_reset_required and exists (select 1 from legacy_members l where l.matched_user = u.id and l.src_no like '신워프%')) as type_nw,
@@ -79,6 +81,9 @@ export async function GET(req: Request) {
     const posts = await sql`
       select p.id, p.origin, p.dest, p.depart_at, p.role, p.kind, p.cost, p.price, p.regular, p.days, p.time_go, p.status, p.note, u.email, u.name, u.blocked, u.test
       from posts p join users u on u.id = p.user_id order by p.created_at desc limit 200`;
+    const deletedPosts = await sql`
+      select d.id, d.post_id, d.origin, d.dest, d.role, d.regular, d.days, d.time_go, d.by, d.deleted_at, d.post_created_at, u.email, u.name, u.test
+      from post_deletions d left join users u on u.id = d.user_id order by d.deleted_at desc limit 100`;
     const users = await sql`
       select u.id, u.email, u.name, u.member_code, u.blocked, u.test, u.credits, u.created_at, u.last_seen, u.bio, u.contact, u.contact_type, coalesce(u.contact_open, true) as contact_open,
              u.gender, u.role_pref, u.join_source, u.photo_v, u.car_v, u.car_no, u.tier_set, u.interests, u.legacy_stars, u.legacy_reviews, u.legacy_rides, u.occupation, u.school, u.school_campus,
@@ -147,6 +152,7 @@ export async function GET(req: Request) {
       blocks: ms(blocks),
       stats: s[0],
       userTotal,
+      deletedPosts: deletedPosts.map((d) => ({ ...d, deleted_at: new Date(d.deleted_at as string).getTime(), post_created_at: d.post_created_at ? new Date(d.post_created_at as string).getTime() : null })),
       posts: posts.map((p) => ({ ...p, depart_at: new Date(p.depart_at as string).getTime() })),
       users: users.map((u) => ({
         ...u,
@@ -323,6 +329,7 @@ export async function DELETE(req: Request) {
   if (!isUuid(post) || !hasDb()) return json({ error: "잘못된 요청입니다." }, 400);
   try {
     await ensureSchema();
+    await logPostDeletion(post, "admin");
     await db()`delete from posts where id = ${post}`;
     return json({ ok: true });
   } catch (e) {
