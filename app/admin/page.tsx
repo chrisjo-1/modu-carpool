@@ -99,6 +99,7 @@ type BlockRow = Flag & { blocker_name: string; blocker_email: string };
 type Stats = {
   users: number; blocked: number; users_normal: number; users_pwreset: number; users_withdrawn: number; users_test: number;
   type_nw: number; type_nwt: number; type_ow: number; type_new: number; data_ow: number; data_nw: number;
+  today_join: number; today_warp_join: number; today_leave: number; today_posts: number; today_msgs: number; today_rooms: number;
   posts: number; posts_open: number; posts_progress: number; posts_closed: number;
   requests: number; requests_pending: number; requests_declined: number; accepted: number; reports: number;
 };
@@ -293,6 +294,23 @@ export default function Admin() {
           </button>
         ))}
       </section>
+
+      {s && (
+        <section data-block-id="S474" data-block-name="오늘 현황" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {([
+            ["오늘 가입", `${(s.today_join ?? 0).toLocaleString()}명`, `워프 회원 비번 설정 ${(s.today_warp_join ?? 0).toLocaleString()}명 별도`],
+            ["오늘 탈퇴", `${(s.today_leave ?? 0).toLocaleString()}명`, "개인정보만 삭제는 제외"],
+            ["오늘 등록 글", `${(s.today_posts ?? 0).toLocaleString()}건`, "테스트·임시글 제외"],
+            ["오늘 채팅", `${(s.today_msgs ?? 0).toLocaleString()}건`, `대화방 ${(s.today_rooms ?? 0).toLocaleString()}개 · 메시지 기준`],
+          ] as [string, string, string][]).map(([k, v, sub]) => (
+            <div key={k} data-block-id="C512" data-block-name={`오늘 ${k}`} className="rounded-2xl border border-line bg-white p-4 shadow-card">
+              <p className="text-sm text-sub">{k}</p>
+              <p className="num mt-1 text-xl font-bold text-accent">{v}</p>
+              <p className="num mt-1 text-xs leading-snug text-sub">{sub}</p>
+            </div>
+          ))}
+        </section>
+      )}
 
       {s && (
         <section data-block-id="S401" data-block-name="회원 타입별 인원" className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-3 text-sm shadow-card">
