@@ -20,6 +20,7 @@ type Res = {
   driver: { o: LL; d: LL | null };
   rider: { o: LL; d: LL | null };
   overlap: { a: LL; b: LL } | null;
+  compared?: number;
 };
 type Out = Res | { none: true } | { sameRole: true } | { skip: true };
 
@@ -71,7 +72,7 @@ export default function WithMe({ postId }: { postId: string }) {
         {d.overlap && <li className="flex items-center gap-1"><span className="inline-block h-1.5 w-4 rounded" style={{ background: NAVY }} />{t("겹치는 구간")}</li>}
       </ul>
       <p className="truncate text-[12px] text-sub">
-        {d.mine.kind === "post" ? t("비교한 내 글") : t("비교한 내 출퇴근 정보")}: {d.mine.origin} → {d.mine.dest} · {t("직선 기준 예상")}
+        {d.compared && d.compared > 1 ? `${t("내 경로")} ${d.compared}${t("개 중 가장 비슷한")} ` : ""}{d.mine.kind === "post" ? t("비교한 내 글") : t("비교한 내 출퇴근 정보")}: {d.mine.origin} → {d.mine.dest} · {t("직선 기준 예상")}
       </p>
     </div>
   );

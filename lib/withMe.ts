@@ -21,6 +21,8 @@ export type WithMe = {
   rider: { o: LL; d: LL | null };
   /** 운전자 길 위에서 탑승자 길과 겹치는 구간(탑승자 출발·도착을 운전자 길에 비춘 두 점) */
   overlap: { a: LL; b: LL } | null;
+  /** 비교한 내 경로 수(내 글 + 출퇴근 정보, 같은 경로는 하나로) */
+  compared: number;
 };
 
 type Pt = { lat: number | null; lng: number | null };
@@ -73,25 +75,30 @@ export async function withMe(me: string, postId: string): Promise<WithMe | { non
     where p.id = ${postId} and not u.blocked and u.withdrawn_at is null`;
   if (!p || p.origin_lat == null || String(p.user_id) === me) return null;
   const myRole: "driver" | "rider" = p.role === "driver" ? "rider" : "driver";
+  // 비교 후보(2026-12-29 사용자 지시 '한 개만 비교하면 매칭률이 떨어짐, 내가 올린 글 중 가장 비슷한 경로와 비교(또는 전부)'):
+  // 내가 올린 모든 글(역할·진행 여부 무관, 정기 먼저·최근 순 100개)과 내 출퇴근 정보를 전부 비교해 가장 높은 것을 쓴다.
   const mine = await sql`select origin, dest, origin_lat, origin_lng, dest_lat, dest_lng from posts
-    where user_id = ${me} and role = ${myRole} and status <> 'closed' and origin_lat is not null
-      and (regular or depart_at > now() - interval '1 day')
-    order by regular desc, created_at desc limit 20`;
-  const cands: Cand[] = mine.map((r) => ({
-    origin: String(r.origin), dest: String(r.dest), kind: "post" as const,
-    o: { lat: r.origin_lat, lng: r.origin_lng }, d: { lat: r.dest_lat ?? null, lng: r.dest_lng ?? null },
-  }));
-  if (!cands.length) {
-    const [u] = await sql`select role_pref, commute_origin, commute_dest, commute_olat, commute_olng, commute_dlat, commute_dlng from users where id = ${me}`;
-    if (u && u.commute_olat != null) {
-      if (u.role_pref && u.role_pref !== myRole) return { sameRole: true };
-      cands.push({ origin: String(u.commute_origin), dest: String(u.commute_dest), kind: "commute",
-        o: { lat: u.commute_olat, lng: u.commute_olng }, d: { lat: u.commute_dlat ?? null, lng: u.commute_dlng ?? null } });
-    } else {
-      const any = await sql`select 1 from posts where user_id = ${me} and role = ${p.role} and status <> 'closed' limit 1`;
-      return any.length ? { sameRole: true } : { none: true };
-    }
+    where user_id = ${me} and origin_lat is not null
+    order by regular desc, created_at desc limit 100`;
+  const cands: Cand[] = [];
+  const seen = new Set<string>();
+  const add = (c: Cand) => {
+    const f = (x: number | null) => (x == null ? "-" : Number(x).toFixed(3));
+    const key = `${f(c.o.lat)},${f(c.o.lng)}>${f(c.d.lat)},${f(c.d.lng)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    cands.push(c);
+  };
+  for (const r of mine) {
+    add({ origin: String(r.origin), dest: String(r.dest), kind: "post",
+      o: { lat: r.origin_lat, lng: r.origin_lng }, d: { lat: r.dest_lat ?? null, lng: r.dest_lng ?? null } });
   }
+  const [u] = await sql`select commute_origin, commute_dest, commute_olat, commute_olng, commute_dlat, commute_dlng from users where id = ${me}`;
+  if (u && u.commute_olat != null) {
+    add({ origin: String(u.commute_origin), dest: String(u.commute_dest), kind: "commute",
+      o: { lat: u.commute_olat, lng: u.commute_olng }, d: { lat: u.commute_dlat ?? null, lng: u.commute_dlng ?? null } });
+  }
+  if (!cands.length) return { none: true };
   const them: Cand = { origin: String(p.origin), dest: String(p.dest), kind: "post",
     o: { lat: p.origin_lat, lng: p.origin_lng }, d: { lat: p.dest_lat ?? null, lng: p.dest_lng ?? null } };
   let best: (ReturnType<typeof score> & { c: Cand }) | null = null;
@@ -114,5 +121,6 @@ export async function withMe(me: string, postId: string): Promise<WithMe | { non
     driver: { o: ll(drv.o) as LL, d: ll(drv.d) },
     rider: { o: ll(rdr.o) as LL, d: ll(rdr.d) },
     overlap: overlapOf(best.dc, best.rc),
+    compared: cands.length,
   };
 }
