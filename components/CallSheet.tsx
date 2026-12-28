@@ -1,5 +1,6 @@
 "use client";
 import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
+import { inCommuteWindow } from "@/lib/callWindow";
 import { needPush } from "@/lib/pushGate";
 import { useEffect, useState } from "react";
 import { type Place, type Post } from "@/lib/types";
@@ -19,7 +20,7 @@ function toLocalInput(ms: number) {
  * [30분 뒤][1시간 뒤][2시간 뒤][직접 고르기]. 고른 시각(ms)을 돌려준다.
  */
 const CALL_LEADS: [number, string][] = [[30, "30분 뒤"], [60, "1시간 뒤"], [120, "2시간 뒤"]];
-function CallTime({ value, onChange }: { value: number; onChange: (ms: number) => void }) {
+function CallTime({ value, onChange, price, onPrice }: { value: number; onChange: (ms: number) => void; price?: string; onPrice?: (v: string) => void }) {
   const t = useT();
   const lang = useLang();
   const [lead, setLead] = useState<number>(30);
@@ -46,6 +47,18 @@ function CallTime({ value, onChange }: { value: number; onChange: (ms: number) =
       {lead === 0 && (
         <input type="datetime-local" className="num w-full rounded-xl border border-line bg-white px-3 py-3 text-[16px] text-ink outline-none focus:border-mint"
           min={toLocalInput(Date.now() + 30 * 60_000)} value={custom} onChange={(e) => { setCustom(e.target.value); onChange(new Date(e.target.value).getTime()); }} />
+      )}
+      {onPrice && inCommuteWindow(value) && (
+        <div data-block-id="F484" data-block-name="CALL 희망 금액" className="space-y-1.5">
+          <p className="text-[14px] font-semibold text-ink">{t("희망 금액 (선택)")}</p>
+          <div className="flex items-center gap-2">
+            <input type="text" inputMode="numeric" value={price ?? ""} placeholder={t("비우면 무료")}
+              onChange={(e) => onPrice(e.target.value.replace(/[^0-9]/g, "").slice(0, 5))}
+              className="num min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-3 text-[16px] text-ink outline-none focus:border-mint" />
+            <span className="text-[15px] text-sub">{t("원")}</span>
+          </div>
+          <p className="text-[13px] text-sub">{t("평일 출퇴근 시간(오전 7~9시, 오후 6~8시)에 출발할 때만 적을 수 있어요. 기름값·통행료 같은 실비를 나누는 금액이에요.")}</p>
+        </div>
       )}
       <p className="text-[13px] text-sub">{t("카풀은 운전자도 일정이 있어 최소 30분 뒤부터 부를 수 있어요.")} {t("출발")} {when(value, lang)} · {t("출발 15분 전까지 수락하는 분이 없으면 호출이 저절로 끝나요.")} {t("CALL은 안심동행 운영 시간(오전 6시~밤 10시)에만 보낼 수 있어요.")}</p>
     </div>
@@ -157,6 +170,7 @@ function CallSheet({ onClose, toast, onGoProfile, onSubway, onSubwaySetup }: { o
   const [departAt, setDepartAt] = useState(() => Date.now() + 30 * 60_000);
   const [radius, setRadius] = useState<number | null>(null);
   const [cost, setCost] = useState<number>(0);
+  const [price, setPrice] = useState("");
   const [ready, setReady] = useState<boolean | null>(null);
   const [contactType, setContactType] = useState("");
   const [busy, setBusy] = useState(false);
@@ -245,7 +259,7 @@ function CallSheet({ onClose, toast, onGoProfile, onSubway, onSubwaySetup }: { o
     setBusy(true);
     const here = await locate();
     if (!here) return setBusy(false);
-    const r = await api<{ notified: number; radiusKm: number }>("/api/call", "POST", { postId: picked.id, lat: here.lat, lng: here.lng, departAt });
+    const r = await api<{ notified: number; radiusKm: number }>("/api/call", "POST", { postId: picked.id, lat: here.lat, lng: here.lng, departAt, ...(inCommuteWindow(departAt) ? { price: Number(price) || 0 } : {}) });
     setBusy(false);
     if (!r.ok) {
       setErr(t(r.error));
@@ -365,7 +379,7 @@ function CallSheet({ onClose, toast, onGoProfile, onSubway, onSubwaySetup }: { o
             <p className="text-sm text-sub">{t("이 글은 고른 출발 시각으로 다시 올라갑니다.")}</p>
             <p className="text-sm text-sub">{t("수락한 운전자에게 내 연락 방법과 아이디가 보여요.")} ({contactType})</p>
           </Card>
-          <CallTime value={departAt} onChange={setDepartAt} />
+          <CallTime value={departAt} onChange={setDepartAt} price={price} onPrice={setPrice} />
           {err && <p role="alert" className="rounded-2xl bg-warnSoft px-4 py-3 text-[14px] leading-relaxed text-warn">{err}</p>}
           <button type="button" data-block-id="B221" data-block-name="호출 보내기" aria-busy={busy} className={btnRider} disabled={busy || callsLeft === 0} onClick={send}>{busy ? t("처리 중…") : `${t("호출 보내기")} (${cost > 0 ? `${cost.toLocaleString("ko-KR")} ${t("크레딧")}` : t("무료")})`}</button>
           <button type="button" className={btnGhost} onClick={() => setStep("pick")}>{t("뒤로")}</button>
@@ -383,6 +397,7 @@ function QuickCall({ cost, radius, callsLeft, onBack, onDone, toast, fromPick = 
   const [gifts, setGifts] = useState<{ id: string; label: string }[]>([]);
   const [gift, setGift] = useState("");
   const [departAt, setDepartAt] = useState(() => Date.now() + 30 * 60_000);
+  const [price, setPrice] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -416,6 +431,7 @@ function QuickCall({ cost, radius, callsLeft, onBack, onDone, toast, fromPick = 
       lat: here.lat,
       lng: here.lng,
       departAt,
+      ...(inCommuteWindow(departAt) ? { price: Number(price) || 0 } : {}),
     });
     setBusy(false);
     if (!r.ok) {
@@ -448,7 +464,7 @@ function QuickCall({ cost, radius, callsLeft, onBack, onDone, toast, fromPick = 
           ))}
         </div>
       </div>
-      <CallTime value={departAt} onChange={setDepartAt} />
+      <CallTime value={departAt} onChange={setDepartAt} price={price} onPrice={setPrice} />
       <Card className="space-y-1 p-4">
         <p className="text-sm text-sub">
           {radius !== null ? `${t("현재 위치 기준")} ${t("반경")} ${radius}km ${t("안의 운전자에게 알림을 보냅니다.")}` : t("현재 위치 주변의 운전자에게 알림을 보냅니다.")}
@@ -470,13 +486,13 @@ function QuickCall({ cost, radius, callsLeft, onBack, onDone, toast, fromPick = 
 export function IncomingCall({ callId, onClose, toast }: { callId: string; onClose: () => void; toast: (m: string) => void }) {
   const t = useT();
   const lang = useLang();
-  const [info, setInfo] = useState<{ origin: string; dest: string; callerCode: string; accepted: boolean; departAt: number | null; ended: boolean } | null>(null);
+  const [info, setInfo] = useState<{ origin: string; dest: string; callerCode: string; accepted: boolean; departAt: number | null; ended: boolean; price?: number } | null>(null);
   const [err, setErr] = useState("");
   const [contact, setContact] = useState<{ contactType: string; contact: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<{ origin: string; dest: string; callerCode: string; accepted: boolean; departAt: number | null; ended: boolean }>(`/api/call?callId=${encodeURIComponent(callId)}`).then((r) => {
+    api<{ origin: string; dest: string; callerCode: string; accepted: boolean; departAt: number | null; ended: boolean; price?: number }>(`/api/call?callId=${encodeURIComponent(callId)}`).then((r) => {
       if (!r.ok) return setErr(t(r.error));
       setInfo(r.data);
     });
@@ -500,6 +516,7 @@ export function IncomingCall({ callId, onClose, toast }: { callId: string; onClo
             <p className="font-semibold">{info.origin} → {info.dest}</p>
             {info.departAt && <p className="text-[15px] font-semibold text-ink">{when(info.departAt, lang)} {t("출발")}</p>}
             <p className="text-sm text-sub">{t("호출한 회원")} {info.callerCode}</p>
+            {!!info.price && info.price > 0 && <p className="text-sm font-semibold text-ink">{t("희망 금액")} {info.price.toLocaleString("ko-KR")}{t("원")}</p>}
           </Card>
         )}
         {info && info.ended && !contact && <p className="rounded-2xl bg-bg p-4 text-[14px] text-sub">{t("이미 끝난 호출이에요.")}</p>}

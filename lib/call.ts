@@ -6,6 +6,7 @@ import { contactLabel } from "./types";
 import { boundingBox } from "./radius";
 import { REASON_LABEL, getRules } from "./credits";
 import { allowedTags, getKeywords } from "./keywords";
+import { cleanCallPrice } from "./callWindow";
 
 export const DEFAULT_CALL_RADIUS_KM = 5;
 /** CALL 1회 차감 크레딧 기본값. 회원이 많아지기 전까지는 0(무료)이고, 관리자 반경 탭에서 바꾼다. */
@@ -147,8 +148,11 @@ export async function callerReady(me: string) {
  * 최근 1시간 안에 위치를 갱신한 운전자에게 알린다. 거리 계산과 대상 선정은 모두 서버에서 한다.
  * 응답하는 운전자가 없어도 크레딧은 환불되지 않는다. (글을 다시 올리지 못한 기술 오류만 환불)
  */
-export async function callDrivers(me: string, postId: string, lat: number, lng: number, departAt: Date) {
+export async function callDrivers(me: string, postId: string, lat: number, lng: number, departAt: Date, priceIn: unknown = null) {
   const sql = db();
+  // 금액(2026-12-28 사용자 지시): 평일 출퇴근 시간 출발이면 적을 수 있다. 안 보내면 글에 있던 값 그대로.
+  const pr = priceIn == null ? null : cleanCallPrice(priceIn, departAt.getTime());
+  if (pr && "error" in pr) return { error: pr.error } as const;
   const cr = await callerReady(me);
   if (!cr.ready) return { error: "CALL을 쓰려면 프로필에서 연락 방법과 아이디를 먼저 등록해 주세요." } as const;
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
@@ -159,8 +163,12 @@ export async function callDrivers(me: string, postId: string, lat: number, lng: 
   const p = mine[0];
   if (p.status !== "open") return { error: "진행 중이거나 닫힌 글은 호출할 수 없어요." } as const;
   // 내 글을 지금 시간으로 다시 올린 뒤 그 글로 호출한다.
-  return sendCall(me, lat, lng, String(p.origin), String(p.dest), `글 ${postId.slice(0, 8)}`, postId, departAt, async () => {
-    const copied = await sql`insert into posts (user_id, role, kind, cost, origin, dest, depart_at, seats, note, status, origin_lat, origin_lng, dest_lat, dest_lng, price, tags, taxi_share)
+  return sendCall(me, lat, lng, String(p.origin), String(p.dest), `글 ${postId.slice(0, 8)}`, postId, departAt, pr ? pr.price : null, async () => {
+    const copied = pr
+      ? await sql`insert into posts (user_id, role, kind, cost, origin, dest, depart_at, seats, note, status, origin_lat, origin_lng, dest_lat, dest_lng, price, tags, taxi_share)
+      select user_id, role, 'trip', ${pr.price > 0 ? "fixed" : "free"}, origin, dest, ${departAt.toISOString()}, seats, note, 'open', origin_lat, origin_lng, dest_lat, dest_lng, ${pr.price}, case when ${pr.price > 0} then '{}'::text[] else tags end, taxi_share
+      from posts where id = ${postId} and user_id = ${me} returning id`
+      : await sql`insert into posts (user_id, role, kind, cost, origin, dest, depart_at, seats, note, status, origin_lat, origin_lng, dest_lat, dest_lng, price, tags, taxi_share)
       select user_id, role, 'trip', cost, origin, dest, ${departAt.toISOString()}, seats, note, 'open', origin_lat, origin_lng, dest_lat, dest_lng, price, tags, taxi_share
       from posts where id = ${postId} and user_id = ${me} returning id`;
     return copied.length ? String(copied[0].id) : null;
@@ -179,6 +187,8 @@ export type QuickCallInput = {
   lat: number;
   lng: number;
   departAt: Date;
+  /** 희망 금액(원). 평일 출퇴근 시간 출발일 때만 0보다 클 수 있다 */
+  price?: unknown;
 };
 
 /**
@@ -195,13 +205,15 @@ export async function quickCall(me: string, v: QuickCallInput) {
   const origin = v.origin.trim().slice(0, 100);
   const dest = v.dest.trim().slice(0, 100);
   if (!origin || !dest) return { error: "출발지와 도착지를 골라 주세요." } as const;
+  const pr = cleanCallPrice(v.price, v.departAt.getTime());
+  if ("error" in pr) return { error: pr.error } as const;
   const kw = await getKeywords();
-  const tags = allowedTags(kw, v.gift ? [v.gift] : [], "rider", "free").filter((id) => kw.gift.some((k) => k.id === id));
+  const tags = allowedTags(kw, v.gift ? [v.gift] : [], "rider", pr.price > 0 ? "fixed" : "free").filter((id) => kw.gift.some((k) => k.id === id));
   const oLat = v.oLat ?? v.lat;
   const oLng = v.oLng ?? v.lng;
-  return sendCall(me, v.lat, v.lng, origin, dest, "빠른 호출", null, v.departAt, async () => {
+  return sendCall(me, v.lat, v.lng, origin, dest, "빠른 호출", null, v.departAt, pr.price, async () => {
     const rows = await sql`insert into posts (user_id, role, kind, cost, origin, dest, depart_at, seats, note, status, origin_lat, origin_lng, dest_lat, dest_lng, price, tags, taxi_share)
-      values (${me}, 'rider', 'trip', 'free', ${origin}, ${dest}, ${v.departAt.toISOString()}, 1, '', 'open', ${oLat}, ${oLng}, ${v.dLat}, ${v.dLng}, 0, ${tags}::text[], false)
+      values (${me}, 'rider', 'trip', ${pr.price > 0 ? "fixed" : "free"}, ${origin}, ${dest}, ${v.departAt.toISOString()}, 1, '', 'open', ${oLat}, ${oLng}, ${v.dLat}, ${v.dLng}, ${pr.price}, ${tags}::text[], false)
       returning id`;
     return rows.length ? String(rows[0].id) : null;
   });
@@ -220,6 +232,7 @@ async function sendCall(
   memo: string,
   sourcePostId: string | null,
   departAt: Date,
+  price: number | null,
   makePost: () => Promise<string | null>,
 ) {
   const sql = db();
@@ -263,7 +276,7 @@ async function sendCall(
   await Promise.all(ids.map((id) => {
     const fit = timedSet.has(id);
     const title = fit ? "시간도 맞는 탑승자가 같이 가자고 해요" : "주변 탑승자가 같이 갈 분을 찾아요";
-    const body = pushText.cut(`${at} 출발 · ${origin} → ${dest} · 수락하면 연락처가 보여요`, 120);
+    const body = pushText.cut(`${at} 출발 · ${origin} → ${dest}${price && price > 0 ? ` · 희망 ${price.toLocaleString("ko-KR")}원` : ""} · 수락하면 연락처가 보여요`, 120);
     return sendPush(id, { title, body, url: `/?call=${callId}`, tag: `call-${callId}` });
   }));
   return { ok: true, callId, notified: ids.length, timeFit: timedSet.size, radiusKm, spent: cost, newPostId: postId } as const;
@@ -271,7 +284,7 @@ async function sendCall(
 
 /** 받은 호출 한 건(받은 회원에게만) */
 export async function incomingCall(me: string, callId: string) {
-  const rows = await db()`select c.id, p.origin, p.dest, u.member_code, u.contact_type, c.depart_at,
+  const rows = await db()`select c.id, p.origin, p.dest, p.cost as post_cost, p.price as post_price, u.member_code, u.contact_type, c.depart_at,
       (c.ended_at is not null or (c.depart_at is not null and c.depart_at < now())) as ended,
       exists(select 1 from call_accepts a where a.call_id = c.id and a.user_id = ${me}) as accepted
     from calls c join call_recipients r on r.call_id = c.id and r.user_id = ${me}
@@ -279,7 +292,7 @@ export async function incomingCall(me: string, callId: string) {
     where c.id = ${callId}`;
   if (!rows.length) return null;
   const r = rows[0];
-  return { callId, origin: String(r.origin), dest: String(r.dest), callerCode: String(r.member_code ?? ""), accepted: r.accepted === true,
+  return { callId, origin: String(r.origin), dest: String(r.dest), callerCode: String(r.member_code ?? ""), price: r.post_cost === "fixed" ? Number(r.post_price ?? 0) : 0, accepted: r.accepted === true,
     departAt: r.depart_at ? new Date(r.depart_at as string).getTime() : null, ended: r.ended === true };
 }
 
