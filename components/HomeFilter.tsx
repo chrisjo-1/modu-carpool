@@ -47,7 +47,7 @@ export default function HomeFilter(p: {
   nearBy: By; setNearBy: (v: By) => void;
   regularOnly: boolean; setRegular: (v: boolean, quiet?: boolean) => void;
   mineOnly: boolean; setMine: (v: boolean) => void;
-  regionCount: number; onRegion: () => void;
+  regionCount: number; onRegion: () => void; clearRegions: () => void;
   count: number; searching: boolean; onReset: () => void;
 }) {
   const t = useT();
@@ -133,6 +133,7 @@ export default function HomeFilter(p: {
               </div>
             )}
             <Group title={t("이것만 보기")}>
+              <Pick id="B619" on={!p.regularOnly && !p.mineOnly && p.regionCount === 0} onClick={() => { if (p.regularOnly) p.setRegular(false, true); p.setMine(false); if (p.regionCount > 0) p.clearRegions(); }}>{t("전체")}</Pick>
               <Pick id="B002" on={p.regularOnly} onClick={() => p.setRegular(!p.regularOnly, true)}>{t("정기카풀")}</Pick>
               <Pick id="B008" on={p.mineOnly} onClick={() => p.setMine(!p.mineOnly)}>{t("내 글")}</Pick>
               <Pick id="B009" on={p.regionCount > 0} onClick={() => { setOpen(false); p.onRegion(); }}>{t("지역")}{p.regionCount > 0 ? ` ${p.regionCount}${t("곳")}` : ""}</Pick>

@@ -242,6 +242,8 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
   const [q, setQ] = useState("");
   const [regularOnly, setRegularOnly] = useState(saved.regular);
   const [soonInfo, setSoonInfo] = useState(false);
+  // 초기화 확인 팝업(2026-12-29 사용자 지시): filter = 필터만, all = 검색어까지(결과 없음 화면)
+  const [askReset, setAskReset] = useState<"filter" | "all" | null>(null);
   // [정기카풀]을 눌렀을 때 결과 수를 알림으로 보여 준다(목록이 거의 안 바뀌어 검색이 안 된 줄 아는 일을 막음, 2026-11-12 사용자 지시)
   const regularTapped = useRef(false);
   // 내 글만 모아 보기. 켜면 각 내 글 아래에 매칭률 높은 상대 글을 보여 준다(2026-11-02).
@@ -468,8 +470,21 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
         <HomeFilter q={q} setQ={setQ} view={view} mapSeen={mapSeen} onView={() => { if (view === "list" && hintTap("C931")) return; markMapSeen(); setView((v) => (v === "map" ? "list" : "map")); }}
           role={role} setRole={setRole} sort={sort} pickSort={pickSort} locating={locating} hasHere={!!here} nearBy={nearBy} setNearBy={setNearBy}
           regularOnly={regularOnly} setRegular={(v, quiet) => { regularTapped.current = !quiet; if (v && sort === "soon") setSort("new"); setRegularOnly(v); }} mineOnly={mineOnly} setMine={setMineOnly}
-          regionCount={regions.size} onRegion={() => (REGION_FILTER_ON ? setRegionOpen((v) => !v) : setRegionSoon(true))}
-          count={fullCount} searching={!!sk && hits?.q !== sk} onReset={() => { resetFilters(); setQ(q); }} />
+          regionCount={regions.size} onRegion={() => (REGION_FILTER_ON ? setRegionOpen((v) => !v) : setRegionSoon(true))} clearRegions={() => saveRegions(new Set())}
+          count={fullCount} searching={!!sk && hits?.q !== sk} onReset={() => setAskReset("filter")} />
+        {askReset && createPortal(
+          <div role="dialog" aria-modal="true" aria-label={t("필터를 초기화합니다")} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 px-6" onClick={() => setAskReset(null)}>
+            <div data-block-id="C526" data-block-name="필터 초기화 확인" className="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-lg" onClick={(e) => e.stopPropagation()}>
+              <p className="text-[16px] font-semibold text-ink">{t("필터를 초기화합니다")}</p>
+              <p className="mt-1.5 text-[14px] text-sub">{askReset === "all" ? t("고른 필터와 검색어가 모두 지워져요.") : t("고른 필터가 모두 지워져요.")}</p>
+              <div className="mt-4 flex gap-2">
+                <button type="button" data-block-id="B617" onClick={() => setAskReset(null)} className="min-h-[44px] flex-1 rounded-xl border border-line bg-white text-[15px] text-ink">{t("취소")}</button>
+                <button type="button" data-block-id="B618" onClick={() => { resetFilters(); if (askReset === "filter") setQ(q); setAskReset(null); }} className="min-h-[44px] flex-1 rounded-xl bg-accent text-[15px] font-semibold text-white">{t("확인")}</button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
         {soonInfo && createPortal(
           <div role="dialog" aria-modal="true" aria-label={t("출발순 안내")} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 px-6" onClick={() => setSoonInfo(false)}>
             <div data-block-id="C514" data-block-name="출발순 안내" className="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-lg" onClick={(e) => e.stopPropagation()}>
@@ -527,7 +542,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
           <p className="text-[16px] font-semibold text-ink">{t("조건에 맞는 카풀이 아직 없어요.")}</p>
           <p className="text-[14px] text-sub">{t("검색어나 필터를 바꾸거나, 직접 카풀을 올려 보세요.")}</p>
           <div className="flex flex-col gap-2 pt-2">
-            <button type="button" data-block-id="B006" data-block-name="필터 초기화" className={btnGhost} onClick={resetFilters}>{t("필터 초기화")}</button>
+            <button type="button" data-block-id="B006" data-block-name="필터 초기화" className={btnGhost} onClick={() => setAskReset("all")}>{t("필터 초기화")}</button>
             {onPost && <button type="button" data-block-id="B007" data-block-name="카풀 올리기" className={btnPrimary} onClick={onPost}>{t("카풀 올리기")}</button>}
           </div>
         </Card>
