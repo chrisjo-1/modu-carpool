@@ -4,7 +4,7 @@ import { estimate, type FareEstimate } from "@/lib/fare";
 import type { Post } from "@/lib/types";
 import { money, useLang, useT } from "./ui";
 
-/** 글 상세: 이 경로를 택시·대중교통으로 가면 드는 예상 비용 */
+/** 글 상세: 이 경로의 택시·대중교통 예상 비용과 적정 카풀 비용. 글의 희망금액은 위에 이미 있어 여기서는 반복하지 않는다(2026-12-29 사용자 지시) */
 export default function FareCard({ post }: { post: Post }) {
   const t = useT();
   const lang = useLang();
@@ -31,8 +31,6 @@ export default function FareCard({ post }: { post: Post }) {
   if (!ok || failed) return null;
   if (!est) return <div className="h-28 animate-pulse rounded-2xl bg-bg" aria-hidden />;
 
-  const carpool = post.cost === "fixed" ? post.price ?? 0 : post.cost === "free" ? 0 : null;
-  const save = carpool != null ? est.taxi.low - carpool : null;
   return (
     <section data-block-id="C013" data-block-name="예상 비용" className="space-y-2 rounded-2xl border border-line p-4">
       <p className="flex items-baseline justify-between text-sm">
@@ -48,14 +46,14 @@ export default function FareCard({ post }: { post: Post }) {
           <dt className="text-sub">{t("대중교통 예상 비용")}</dt>
           <dd className="num font-semibold">{est.transit != null ? `${t("약")} ${money(est.transit, lang)}` : t("장거리라 계산하지 않아요")}</dd>
         </div>
-        {carpool != null && (
-          <div className="flex justify-between gap-3 border-t border-line pt-1.5">
-            <dt className="text-sub">{t("카풀 비용")}</dt>
-            <dd className="num font-semibold text-accent">{carpool ? money(carpool, lang) : t("무료")}{save != null && save > 0 && <span className="ml-1 text-xs font-normal text-sub">({t("택시보다")} {money(save, lang)} {t("절약")})</span>}</dd>
+        {post.cost !== "free" && (
+          <div data-block-id="C523" data-block-name="적정 카풀 비용" className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
+            <dt className="font-semibold text-ink">{t("적정 카풀 비용")}</dt>
+            <dd className="num shrink-0 whitespace-nowrap text-[17px] font-bold text-accent">{money(est.fair.low, lang)} ~ {money(est.fair.high, lang)}</dd>
           </div>
         )}
       </dl>
-      <p className="text-[12px] leading-relaxed text-sub">{t("서울 중형택시·수도권 교통카드 요금으로 계산한 참고값이에요. 실제 요금은 교통 상황과 지역에 따라 달라요.")}</p>
+      <p className="text-[12px] leading-relaxed text-sub">{post.cost !== "free" ? t("적정 비용은 1명·1회 기준, 택시비의 30~40%(장거리는 더 낮게)로 잡은 참고값이에요. 비용은 평일 출퇴근 시간(7~9시, 18~20시)에만 나눌 수 있어요.") : t("서울 중형택시·수도권 교통카드 요금으로 계산한 참고값이에요. 실제 요금은 교통 상황과 지역에 따라 달라요.")}</p>
     </section>
   );
 }

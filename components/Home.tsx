@@ -9,10 +9,10 @@ const PostRouteMap = dynamic(() => import("./PostRouteMap"), { ssr: false, loadi
 const NoteSend = dynamic(() => import("./Notes").then((m) => m.NoteSend), { ssr: false });
 import dynamic from "next/dynamic";
 import FareCard from "./Fare";
+import HomeFilter from "./HomeFilter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CarInput from "./CarInput";
-import { Sparkle } from "./MapSparkle";
 import { areaLabel } from "@/lib/areaLabel";
 import { SITE_URL } from "@/lib/site";
 import { matchesFor, type PostMatch } from "@/lib/postMatch";
@@ -417,52 +417,20 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     <section data-block-id="S001" data-block-name="카풀 찾기" className="space-y-3">
 
       <div className="space-y-2">
-        {/* 검색창과 목록·지도 전환을 한 줄에 둔다(지도 전환은 작은 버튼). 키워드 필터는 검색창 박스 안에 둔다 */}
-        <div data-block-id="C070" data-block-name="검색 박스" className="space-y-2 rounded-2xl border border-line bg-white p-2.5">
-          <div className="flex items-center gap-2">
-            <input data-block-id="F001" className={`${field} min-w-0 flex-1 py-2.5`} type="search" placeholder={t("장소, 고유코드, 키워드 등 검색")} aria-label={t("장소, 고유코드, 키워드 등 검색")} value={q} onChange={(e) => setQ(e.target.value)}
-              onFocus={() => setQFocus(true)} onBlur={() => setQFocus(false)}
-              // 키보드의 [검색]을 눌러도 이미 찾은 상태라 키보드만 닫는다
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
-              enterKeyHint="done" />
-            <button type="button" data-block-id="B004" data-block-name="목록 지도 전환" aria-pressed={view === "map"} onClick={() => { if (view === "list" && hintTap("C931")) return; markMapSeen(); setView((v) => (v === "map" ? "list" : "map")); }}
-              className={`relative min-h-0 shrink-0 rounded-xl border px-3 py-2.5 text-[14px] ${view === "map" ? "border-accent bg-accentSoft font-semibold text-accent" : "border-brand bg-brand font-semibold text-white"}`}>
-              {view === "map" ? t("목록") : <span className="flex items-center gap-1"><Sparkle className="h-4 w-4" />{t("경로 분석")}</span>}
-              {view === "list" && !mapSeen && <span className="absolute -right-1 -top-1 h-3 w-3 animate-ping rounded-full bg-coral" aria-hidden />}
-            </button>
-          </div>
-          {(qFocus || qKey) && (
-            <p data-block-id="C447" data-block-name="검색 안내" aria-live="polite" className="px-1 text-[13px] text-sub">
-              {t("입력하는 대로 바로 찾아요 · 검색 버튼은 안 눌러도 돼요")}
-              {qKey && (sk && hits?.q !== sk ? <span className="ml-1">· {t("찾는 중…")}</span> : <span className="num ml-1 font-semibold text-ink">· {fullCount.toLocaleString("ko-KR")}{t("건")}</span>)}
-            </p>
-          )}
-          {view === "list" && <div className="flex justify-end"><Bubble blockId="C931" align="right">{t("지도에서 같은 길 회원 수, 모이는 곳, 카풀로 줄이는 월 납입금까지 분석해 드려요.")}</Bubble></div>}
-        </div>
-        {/* [지역] + [운전자만]·[탑승자만](켜고 끄기, 둘 다 꺼짐 = 전체). 2026-11-05 사용자 요청으로 [전체] 버튼을 지역 필터로 바꿈 */}
-        <div className="flex items-center gap-1.5">
-          <button type="button" data-block-id="B009" data-block-name="지역 필터" aria-expanded={regionOpen} onClick={() => (REGION_FILTER_ON ? setRegionOpen((v) => !v) : setRegionSoon(true))}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-3.5 py-2 text-[14px] ${regions.size ? "border-ink bg-white font-semibold text-ink" : "border-line bg-white text-sub"}`}>
-            {regions.size ? `${t("지역")} ${regions.size}${t("곳")}` : t("지역")}
-            <span aria-hidden className="text-[11px]">{regionOpen ? "▲" : "▼"}</span>
-          </button>
-          <button type="button" data-block-id="B010" data-block-name="운전자만 보기" role="switch" aria-checked={role === "driver"} onClick={() => setRole((r) => (r === "driver" ? "all" : "driver"))}
-            className={`min-h-[44px] flex-1 whitespace-nowrap rounded-xl border px-3 py-2 text-[14px] ${role === "driver" ? "border-accent bg-accentSoft font-semibold text-accent" : "border-line bg-white text-sub"}`}>
-            {t("운전자만")}
-          </button>
-          <button type="button" data-block-id="B011" data-block-name="탑승자만 보기" role="switch" aria-checked={role === "rider"} onClick={() => setRole((r) => (r === "rider" ? "all" : "rider"))}
-            className={`min-h-[44px] flex-1 whitespace-nowrap rounded-xl border px-3 py-2 text-[14px] ${role === "rider" ? "border-mint bg-mintSoft font-semibold text-mint" : "border-line bg-white text-sub"}`}>
-            {t("탑승자만")}
-          </button>
-        </div>
-        {soonInfo && (
-          <div role="dialog" aria-modal="true" aria-label={t("출발순 안내")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-6" onClick={() => setSoonInfo(false)}>
+        <HomeFilter q={q} setQ={setQ} view={view} mapSeen={mapSeen} onView={() => { if (view === "list" && hintTap("C931")) return; markMapSeen(); setView((v) => (v === "map" ? "list" : "map")); }}
+          role={role} setRole={setRole} sort={sort} pickSort={pickSort} locating={locating} hasHere={!!here} nearBy={nearBy} setNearBy={setNearBy}
+          regularOnly={regularOnly} setRegular={(v, quiet) => { regularTapped.current = !quiet; if (v && sort === "soon") setSort("new"); setRegularOnly(v); }} mineOnly={mineOnly} setMine={setMineOnly}
+          regionCount={regions.size} onRegion={() => (REGION_FILTER_ON ? setRegionOpen((v) => !v) : setRegionSoon(true))}
+          count={fullCount} searching={!!sk && hits?.q !== sk} onReset={() => { resetFilters(); setQ(q); }} />
+        {soonInfo && createPortal(
+          <div role="dialog" aria-modal="true" aria-label={t("출발순 안내")} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 px-6" onClick={() => setSoonInfo(false)}>
             <div data-block-id="C514" data-block-name="출발순 안내" className="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-lg" onClick={(e) => e.stopPropagation()}>
               <p className="text-[16px] font-semibold text-ink">{t("출발순은 1회성 카풀만 보여요")}</p>
               <p className="mt-1.5 text-[14px] text-sub">{t("정기카풀은 정해진 출발 날짜가 없어서 빼고, 곧 출발하는 1회성 카풀을 가까운 시각 순으로 보여 드려요.")}</p>
               <button type="button" data-block-id="B596" onClick={() => setSoonInfo(false)} className="mt-4 min-h-[44px] w-full rounded-xl bg-accent text-[15px] font-semibold text-white">{t("확인")}</button>
             </div>
-          </div>
+          </div>,
+          document.body,
         )}
         {regionSoon && (
           <div role="dialog" aria-modal="true" aria-label={t("지역 필터")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-6" onClick={() => setRegionSoon(false)}>
@@ -494,48 +462,6 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
               <button type="button" data-block-id="B012" data-block-name="지역 초기화" disabled={!regions.size} onClick={() => saveRegions(new Set())} className="min-h-[40px] flex-1 rounded-xl border border-line bg-white text-[14px] text-sub disabled:opacity-50">{t("초기화")}</button>
               <button type="button" onClick={() => setRegionOpen(false)} className="min-h-[40px] flex-1 rounded-xl bg-ink text-[14px] font-semibold text-white">{t("닫기")}</button>
             </div>
-          </div>
-        )}
-        {/* 정렬과 정기카풀 필터를 한 줄에 둔다 */}
-        {/* 한 줄을 넘기지 않는다. 좁은 화면에서는 줄바꿈 대신 옆으로 밀어 본다(정기카풀이 아래로 내려가지 않게). */}
-        <div className={`flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${view === "map" ? "hidden" : "flex"}`}>
-          <div data-block-id="B003" data-block-name="정렬" role="group" aria-label={t("정렬")} className="flex shrink-0 flex-nowrap gap-1.5">
-            {/* 기본은 최신순. 거리순·출발순은 켜고 끄기(다시 누르면 최신순) */}
-            {([["near", locating ? t("위치를 찾는 중…") : t("거리순")], ["soon", t("출발순")]] as const).map(([k, label]) => (
-              <button key={k} type="button" role="switch" aria-checked={sort === k} disabled={k === "near" && locating} onClick={() => pickSort(k)} className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-[14px] max-[380px]:px-2.5 max-[380px]:text-[13px] ${sort === k ? "border-accent bg-accentSoft font-semibold text-accent" : "border-line bg-white text-sub"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {/* 필터(체크 상자 모양)는 정렬(알약 모양)과 얇은 선으로 나눈다 */}
-          <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-line" />
-          <div className="flex shrink-0 flex-nowrap gap-1.5">
-            <button type="button" data-block-id="B008" data-block-name="내 글 모아보기" role="switch" aria-checked={mineOnly} onClick={() => setMineOnly((v) => !v)} className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-[14px] max-[380px]:px-2 max-[380px]:text-[13px] ${mineOnly ? "border-ink bg-white font-semibold text-ink" : "border-line bg-white text-sub"}`}>
-              <CheckBox on={mineOnly} />
-              {t("내 글")}
-            </button>
-            <button type="button" data-block-id="B002" data-block-name="정기카풀 필터" role="switch" aria-checked={regularOnly} onClick={() => { regularTapped.current = true; if (sort === "soon") setSort("new"); setRegularOnly((v) => !v); }} className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-[14px] max-[380px]:px-2 max-[380px]:text-[13px] ${regularOnly ? "border-ink bg-white font-semibold text-ink" : "border-line bg-white text-sub"}`}>
-              <CheckBox on={regularOnly} />
-              {t("정기카풀")}
-            </button>
-          </div>
-        </div>
-        {view === "list" && <Bubble blockId="C932" align="left">{t("거리순은 내 위치를 허용하면 쓸 수 있어요. 출발지·도착지·둘 다 중 기준을 고를 수 있어요.")}</Bubble>}
-        {sort === "near" && here && view === "list" && (
-          <div data-block-id="C448" data-block-name="거리순 기준" className="space-y-1.5">
-            <div role="radiogroup" aria-label={t("거리 기준")} className="flex items-center gap-1.5">
-              <span className="shrink-0 text-[13px] text-sub">{t("기준")}</span>
-              {([["o", t("출발지")], ["d", t("도착지")], ["b", t("둘 다")]] as const).map(([k, label]) => (
-                <button key={k} type="button" role="radio" aria-checked={nearBy === k} data-block-id={k === "o" ? "B501" : k === "d" ? "B502" : "B503"} onClick={() => setNearBy(k)}
-                  className={`min-h-[40px] flex-1 whitespace-nowrap rounded-lg border px-2 py-1.5 text-[14px] ${nearBy === k ? "border-accent bg-accentSoft font-semibold text-accent" : "border-line bg-white text-sub"}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="text-[13px] text-sub">
-              {t(nearBy === "o" ? "내 위치에서 출발지가 가까운 글부터 보여 드려요." : nearBy === "d" ? "내 위치에서 도착지가 가까운 글부터 보여 드려요." : "출발지와 도착지 중 내 위치에 더 가까운 쪽 기준으로 보여 드려요.")}
-              {" "}{t("위치가 없는 글은 아래에 나와요.")}
-            </p>
           </div>
         )}
       </div>
