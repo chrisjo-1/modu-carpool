@@ -11,7 +11,15 @@ import { STOP_SEC } from "./trainTiming";
  *  - 열차가 없거나 위치를 못 찾으면 예상 시각(지금 + (정거장 수 − 1) × 2분)에 보낸다.
  *    열차 위치를 쓰는 중이라도 예상 시각 + 3분이 지나면 보낸다(위치 정보가 늦거나 열차를 놓친 경우).
  */
+/**
+ * 하차 알림 켜기/끄기 스위치. 2026-12-30 사용자 지시로 끔: 1분마다 돌던 확인(seat-alight 예약 실행)이
+ * 앉아가기 DB(modu-seat, Neon 무료 한도)를 하루 약 12시간 깨워 두었다. 다시 켜려면 true로 바꾸고
+ * vercel.json에 `/api/cron/seat-alight` (`* 20-23,0-1,7-12 * * *`)을 다시 넣는다.
+ */
+export const ALIGHT_ALERTS_ON = false;
+
 export async function setupAlightAlert(userId: string, ride: { line: string; board: string; alight: string; next: string }): Promise<{ alight: string; prev: string } | null> {
+  if (!ALIGHT_ALERTS_ON) return null; // 꺼져 있으면 저장하지 않고, 화면의 '하차 알림 켜짐'도 나오지 않는다
   const path = routePathVia(ride.line, ride.board, ride.alight, ride.next || undefined);
   if (!path || path.length < 3) return null; // 바로 다음 역이 내릴 역이면 알릴 틈이 없다
   const prev = path[path.length - 2];
@@ -25,6 +33,7 @@ export async function setupAlightAlert(userId: string, ride: { line: string; boa
 const LATE_SEC = 180;
 
 export async function runAlightAlerts(): Promise<{ pending: number; sent: number }> {
+  if (!ALIGHT_ALERTS_ON) return { pending: 0, sent: 0 }; // 꺼져 있으면 DB를 깨우지 않는다
   const list = await pendingAlightAlerts();
   if (!list.length) return { pending: 0, sent: 0 };
   // 열차번호가 있는 노선만 위치를 한 번씩 받는다.
