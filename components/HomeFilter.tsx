@@ -17,6 +17,10 @@ const FilterIcon = () => (
   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
 );
 
+const ResetIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12a7 7 0 1 0 2.2-5.1" /><path d="M5 4.5v4h4" /></svg>
+);
+
 function Pick({ on, onClick, id, children, tone = "border-ink bg-white text-ink" }: { on: boolean; onClick: () => void; id: string; children: ReactNode; tone?: string }) {
   return (
     <button type="button" data-block-id={id} aria-pressed={on} onClick={onClick}
@@ -80,6 +84,8 @@ export default function HomeFilter(p: {
       </div>
       {on.length > 0 && (
         <div data-block-id="C525" data-block-name="켜 둔 필터" className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button type="button" data-block-id="B616" data-block-name="필터 모두 지우기" aria-label={t("필터 모두 지우기")} onClick={p.onReset} style={{ minHeight: 38 }}
+            className="grid w-11 shrink-0 place-items-center rounded-full border border-line bg-white text-sub active:bg-bg"><ResetIcon /></button>
           {on.map((x) => (
             <button key={x.k} type="button" onClick={x.off} aria-label={`${x.label} ${t("필터 끄기")}`} style={{ minHeight: 38 }}
               className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[14px] font-semibold ${x.tone}`}>{x.label}<span aria-hidden>×</span></button>
@@ -132,7 +138,7 @@ export default function HomeFilter(p: {
               <Pick id="B009" on={p.regionCount > 0} onClick={() => { setOpen(false); p.onRegion(); }}>{t("지역")}{p.regionCount > 0 ? ` ${p.regionCount}${t("곳")}` : ""}</Pick>
             </Group>
             <div className="flex gap-2 pt-1">
-              <button type="button" data-block-id="B615" data-block-name="필터 초기화" disabled={!on.length} onClick={p.onReset} className={`${btnGhost} !w-auto shrink-0 !px-5 !py-3.5 !text-[15px] disabled:opacity-50`}>{t("초기화")}</button>
+              <button type="button" data-block-id="B615" data-block-name="필터 초기화" disabled={!on.length} onClick={p.onReset} className={`${btnGhost} !w-auto shrink-0 !px-5 !py-3.5 !text-[15px] disabled:opacity-50`}><span className="flex items-center gap-1.5"><ResetIcon />{t("초기화")}</span></button>
               <button type="button" data-block-id="B614" data-block-name="필터 결과 보기" onClick={() => { setOpen(false); requestAnimationFrame(() => window.scrollTo({ top: 0 })); }} className="num flex-1 rounded-2xl bg-accent px-4 py-3.5 text-[16px] font-semibold text-white active:opacity-90">{p.searching ? t("찾는 중…") : `${n}${t("건 보기")}`}</button>
             </div>
           </div>

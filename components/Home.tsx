@@ -10,6 +10,7 @@ const NoteSend = dynamic(() => import("./Notes").then((m) => m.NoteSend), { ssr:
 import dynamic from "next/dynamic";
 import FareCard from "./Fare";
 import HomeFilter from "./HomeFilter";
+import { HOME_FILTER_KEY } from "@/lib/homeFilterKey";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CarInput from "./CarInput";
@@ -179,11 +180,32 @@ const REGION_KEY = "modu.regions";
 /** 지역 필터 켜기(2026-11-06 사용자 지시: 회원이 적은 동안은 끄고, 누르면 '준비 중입니다' 팝업). 회원이 늘면 true로 */
 const REGION_FILTER_ON = false;
 
+/**
+ * 고른 필터 기억(2026-12-29 사용자 지시 '다른 화면 갔다 오거나 새로고침해도 고정, 버튼을 누르면 삭제').
+ * 이 기기에만 저장하고 검색어는 저장하지 않는다. 거리순은 마지막 위치(약 100m 단위)를 함께 두었다가 바로 쓰고, 필터를 끄면 위치도 지운다.
+ */
+type Sort = "soon" | "new" | "near";
+type Saved = { role: Role; sort: Sort; nearBy: "o" | "d" | "b"; regular: boolean; mine: boolean; here: { lat: number; lng: number; at: number } | null };
+function readFilters(): Saved {
+  const none: Saved = { role: "all", sort: "new", nearBy: "o", regular: false, mine: false, here: null };
+  try {
+    const v = JSON.parse(localStorage.getItem(HOME_FILTER_KEY) ?? "null");
+    if (!v || typeof v !== "object") return none;
+    const h = v.here;
+    const here = h && Number.isFinite(h.lat) && Number.isFinite(h.lng) ? { lat: h.lat, lng: h.lng, at: Number(h.at) || 0 } : null;
+    const sort: Sort = v.sort === "soon" || (v.sort === "near" && here) ? v.sort : "new";
+    return { role: v.role === "driver" || v.role === "rider" ? v.role : "all", sort, nearBy: v.nearBy === "d" || v.nearBy === "b" ? v.nearBy : "o", regular: v.regular === true && sort !== "soon", mine: v.mine === true, here: sort === "near" ? here : null };
+  } catch {
+    return none;
+  }
+}
+
 export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost, onSubway, onSubwaySetup, driverMode, myReqs }: { posts: Post[]; sample: boolean; onOpen: (p: Post) => void; toast: (m: string) => void; driverMode?: boolean; myReqs?: Record<string, string>; onRefresh?: () => void; onGoProfile?: () => void; onPost?: () => void; onSubway?: (view: "seat" | "match" | "edit") => void; onSubwaySetup?: () => void }) {
   const t = useT();
   const lang = useLang();
   const hintTap = useHintTap();
-  const [role, setRole] = useState<Role>("all");
+  const [saved] = useState(readFilters);
+  const [role, setRole] = useState<Role>(saved.role);
   // 지역 필터: 고른 지역(여러 곳) 중 출발·도착 한 곳이라도 맞는 글만. 이 기기에 기억한다.
   const [regions, setRegions] = useState<Set<string>>(new Set());
   const [regionOpen, setRegionOpen] = useState(false);
@@ -218,17 +240,18 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
   }, [posts]);
   // 키워드 필터: 고른 키워드 중 하나라도 붙은 글만 (여러 개 고르면 OR)
   const [q, setQ] = useState("");
-  const [regularOnly, setRegularOnly] = useState(false);
+  const [regularOnly, setRegularOnly] = useState(saved.regular);
   const [soonInfo, setSoonInfo] = useState(false);
   // [정기카풀]을 눌렀을 때 결과 수를 알림으로 보여 준다(목록이 거의 안 바뀌어 검색이 안 된 줄 아는 일을 막음, 2026-11-12 사용자 지시)
   const regularTapped = useRef(false);
   // 내 글만 모아 보기. 켜면 각 내 글 아래에 매칭률 높은 상대 글을 보여 준다(2026-11-02).
-  const [mineOnly, setMineOnly] = useState(false);
+  const [mineOnly, setMineOnly] = useState(saved.mine);
   // 정렬: 최신순(기본) · 가까운 순(내 위치 필요) · 출발 임박순
-  const [sort, setSort] = useState<"soon" | "new" | "near">("new");
-  const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
+  const [sort, setSort] = useState<Sort>(saved.sort);
+  const [here, setHere] = useState<{ lat: number; lng: number } | null>(saved.here);
+  const hereAt = useRef(saved.here?.at ?? 0);
   // 거리순 기준(2026-11-15 사용자 지시): 출발지 · 도착지 · 둘 다(출발지·도착지 중 가까운 쪽)
-  const [nearBy, setNearBy] = useState<"o" | "d" | "b">("o");
+  const [nearBy, setNearBy] = useState<"o" | "d" | "b">(saved.nearBy);
   // 검색창 안내: 누르거나 글자를 넣으면 "바로 찾아요" 안내(검색 버튼을 안 눌러도 됨)
   const [qFocus, setQFocus] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -252,6 +275,30 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
   const PAGE = 20;
   const [shown, setShown] = useState(PAGE);
 
+  useEffect(() => {
+    try {
+      if (role === "all" && sort === "new" && !regularOnly && !mineOnly) return localStorage.removeItem(HOME_FILTER_KEY);
+      const at = sort === "near" && here ? { lat: Number(here.lat.toFixed(3)), lng: Number(here.lng.toFixed(3)), at: hereAt.current } : null;
+      localStorage.setItem(HOME_FILTER_KEY, JSON.stringify({ role, sort, nearBy, regular: regularOnly, mine: mineOnly, here: at } satisfies Saved));
+    } catch {
+      /* 저장소 없음 */
+    }
+  }, [role, sort, nearBy, regularOnly, mineOnly, here]);
+  // 거리순을 기억해 두고 돌아왔을 때: 위치 권한이 이미 허용된 경우에만 조용히 새 위치로 바꾼다(접속하자마자 권한 창을 띄우지 않음)
+  useEffect(() => {
+    if (saved.sort !== "near" || Date.now() - (saved.here?.at ?? 0) < 600000 || !navigator.permissions || !("geolocation" in navigator)) return;
+    let alive = true;
+    navigator.permissions.query({ name: "geolocation" }).then((p) => {
+      if (!alive || p.state !== "granted") return;
+      navigator.geolocation.getCurrentPosition((pos) => {
+        if (!alive) return;
+        hereAt.current = Date.now();
+        setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      }, () => { /* 못 찾으면 지난 위치 그대로 */ }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+    }).catch(() => { /* 지원 안 함 */ });
+    return () => { alive = false; };
+  }, [saved]);
+
   const pickSort = (s: "soon" | "new" | "near") => {
     // 거리순·출발순은 켜고 끄는 버튼: 다시 누르면 기본(최신순)으로 돌아간다.
     if (s !== "new" && sort === s) return setSort("new");
@@ -274,6 +321,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocating(false);
+        hereAt.current = Date.now();
         setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setSort("near");
       },

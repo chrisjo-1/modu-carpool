@@ -1,4 +1,5 @@
 "use client";
+import { HOME_FILTER_KEY } from "@/lib/homeFilterKey";
 import { SAFETY_DISCLAIMER } from "@/lib/safety";
 import { OCCUPATIONS, SCHOOLS, SCHOOL_CAMPUSES } from "@/lib/schools";
 import { PUSH_LOCK_TEXT, PUSH_PAUSE_ALLOWED } from "@/lib/pushPolicy";
@@ -704,7 +705,7 @@ export default function Me({
             )}
             {user && (
               <div className="space-y-2">
-              <button type="button" data-block-id="B041" data-block-name="로그아웃" className={btnGhost} onClick={async () => { await api("/api/auth", "DELETE"); setUser(null); }}>{t("로그아웃")}</button>
+              <button type="button" data-block-id="B041" data-block-name="로그아웃" className={btnGhost} onClick={async () => { await api("/api/auth", "DELETE"); try { localStorage.removeItem(HOME_FILTER_KEY); } catch { /* 저장소 없음 */ } setUser(null); }}>{t("로그아웃")}</button>
               </div>
             )}
             <div className="space-y-2">
