@@ -218,6 +218,8 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
   const [nextCredit, setNextCredit] = useState(false);
   // 개인정보 삭제·탈퇴 동의 문자 링크(/s/코드 → ?next=leave, 2026-12-07): 비번 설정·로그인을 마치면 탈퇴 창을 연다
   const [nextLeave, setNextLeave] = useState(false);
+  // 쪽지 메일 링크(/s/코드 → ?next=note, 2026-12-29): 비번 설정을 마치면 내 정보 대신 채팅 탭(쪽지함)으로
+  const nextNote = useRef(false);
   useEffect(() => {
     if (!nextLeave || !user) return;
     setNextLeave(false);
@@ -350,6 +352,13 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
       if (q.get("next") === "leave") {
         setNextLeave(true);
         if (!reset) history.replaceState(null, "", location.pathname);
+      }
+      if (q.get("next") === "note") {
+        nextNote.current = true;
+        if (!reset) {
+          setTab("chat");
+          history.replaceState(null, "", location.pathname);
+        }
       }
       // 탈퇴 확인 링크: 메일의 링크로 들어오면 탈퇴를 완료한다.
       if (q.get("leave")) {
@@ -823,7 +832,7 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
               setUser(u);
               setResetToken("");
               history.replaceState(null, "", location.pathname);
-              setTab("me");
+              setTab(nextNote.current ? "chat" : "me");
               setToastMsg(t("새 비밀번호로 바꾸고 로그인했어요."));
             }}
             toast={setToastMsg}

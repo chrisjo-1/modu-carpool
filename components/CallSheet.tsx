@@ -115,8 +115,20 @@ export function FloatingCall({ toast, onGoProfile, onSubway, onSubwaySetup }: { 
       <div className="fixed bottom-[calc(9rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-max max-w-[260px] -translate-x-1/2">
         <Bubble blockId="C933" pointer="bottom" align="center">{t("주변 운전자에게 바로 호출을 보내요. 하루 횟수가 정해져 있어요.")}</Bubble>
       </div>
-      <button type="button" data-block-id="B217" data-block-name="CALL" aria-label="CALL" className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2 rounded-full bg-mint px-8 py-3.5 text-[16px] font-bold tracking-wide text-white shadow-card active:opacity-80" onClick={() => { if (hintTap("C933")) return; setOpen(true); }}>
-        CALL
+      <button type="button" data-block-id="B217" data-block-name="CALL" aria-label={`CALL ${t("주변 운전자 부르기")}`} className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full bg-mint py-2 pl-2 pr-5 text-white shadow-call ring-[3px] ring-white transition-transform active:scale-95" onClick={() => { if (hintTap("C933")) return; setOpen(true); }}>
+        {/* 다른 버튼과 구분(2026-12-29 사용자 지시): 흰 테두리·초록 그림자·차 아이콘, 물결은 화면을 열 때 세 번만 퍼지고 멈춘다 */}
+        <span aria-hidden className="call-wave" />
+        <span aria-hidden className="call-wave call-wave-2" />
+        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-mint">
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6.2 3.9a8.6 8.6 0 0 1 11.6 0M8.7 6.6a5 5 0 0 1 6.6 0" />
+            <path d="M5 15.2l1.5-3.9a1.6 1.6 0 0 1 1.5-1h8a1.6 1.6 0 0 1 1.5 1l1.5 3.9M4.5 15.2h15v4h-15zM6.3 19.2v1.6M17.7 19.2v1.6M7.6 17.2h.01M16.4 17.2h.01" />
+          </svg>
+        </span>
+        <span className="text-left leading-tight">
+          <span className="block text-[19px] font-extrabold tracking-wide">CALL</span>
+          <span className="block text-[12px] font-semibold">{t("주변 운전자 부르기")}</span>
+        </span>
       </button>
       {open && <CallSheet onClose={() => setOpen(false)} toast={toast} onGoProfile={onGoProfile} onSubway={onSubway} onSubwaySetup={onSubwaySetup} />}
     </>

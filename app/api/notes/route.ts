@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { getRules } from "@/lib/credits";
-import { NOTE_DAILY_LIMIT, answerNote, listNotes, sendNote } from "@/lib/notes";
+import { sendNoteMail } from "@/lib/noteMail";
+import { NOTE_DAILY_LIMIT, NOTE_EXPIRE_DAYS, answerNote, listNotes, sendNote } from "@/lib/notes";
 import { body, currentUserId, db, ensureSchema, fail, isUuid, json, needLogin } from "@/lib/server";
 import { PHOTO_REQUIRED, hasPhoto, isVerified } from "@/lib/verify";
 
@@ -40,6 +42,8 @@ export async function POST(req: Request) {
       if (!(await hasPhoto(me))) return json({ error: PHOTO_REQUIRED }, 403);
       const r = await sendNote(me, String(b.postId), typeof b.body === "string" ? b.body : "");
       if ("error" in r) return json({ error: r.error }, r.status);
+      // 쪽지 내용을 받는 사람 메일로도(2026-12-29). 응답 뒤에 보내 보내는 사람을 기다리게 하지 않는다.
+      after(() => sendNoteMail(r.id, NOTE_EXPIRE_DAYS));
       return json({ ok: true, ...r });
     }
     if (b.action === "reply" || b.action === "decline") {

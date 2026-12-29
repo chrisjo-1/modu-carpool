@@ -68,6 +68,12 @@ button[aria-busy="true"].bg-white::after { border-color: #2F6BFF; border-left-co
 .fold-body > div > div:first-child > h2 { display: none; }
 .fold-body > div > div:first-child:has(> h2) { justify-content: flex-end; }
 
+/* CALL 버튼 물결(2026-12-29): 화면을 열 때 세 번만. transform·opacity만 쓰고 움직임 줄이기면 끔 */
+@keyframes call-wave { from { transform: scale(1); opacity: .45; } to { transform: scale(1.22, 1.6); opacity: 0; } }
+.call-wave { position: absolute; inset: 0; z-index: -1; border-radius: 9999px; background: #00754A; opacity: 0; pointer-events: none; animation: call-wave 1.8s ease-out .8s 3; }
+.call-wave-2 { animation-delay: 1.4s; }
+@media (prefers-reduced-motion: reduce) { .call-wave { animation: none; } }
+
 /* 크리스마스 꾸밈(2026-12-18, lib/christmas.ts 기간에만 ChristmasLayer가 붙는다). transform·opacity만 쓰고 움직임 줄이기면 눈을 끈다. */
 .xmas-garland { background: repeating-linear-gradient(90deg, #C8352E 0 14px, #FFFFFF 14px 20px, #1E7B4B 20px 34px, #FFFFFF 34px 40px); }
 @keyframes xmas-fall { from { transform: translate3d(0, -4vh, 0); opacity: 0; } 10% { opacity: .9; } to { transform: translate3d(var(--dx, 0px), 104vh, 0); opacity: .2; } }

@@ -43,6 +43,7 @@ export function NoteSend({ postId, toName, route, senderRole, onClose, toast }: 
         <textarea data-block-id="F461" className={field} rows={4} maxLength={300} autoFocus placeholder={t("예: 같은 길로 출퇴근해요. 다음에 함께 가실래요?")} value={text} onChange={(e) => setText(e.target.value)} />
         <ul data-block-id="C466" data-block-name="쪽지 안내" className="space-y-1 rounded-xl bg-bg px-4 py-3 text-[13px] leading-relaxed text-sub">
           <li>· {t("쪽지 1통에")} <b className="text-ink">{won(info?.cost ?? 500)} {t("크레딧")}</b>{t("이 쓰여요.")} {info && <>({t("내 잔액")} {won(info.credits)})</>}</li>
+          <li>· {t("상대에게 앱 알림과 메일로 쪽지 내용을 보내 드려요. 메일 알림을 끈 회원은 앱 알림만 가요.")}</li>
           <li>· {t("상대가 답장하면 그때부터는 무료로 대화해요.")}</li>
           <li>· {t("7일 동안 답이 없으면 절반을 돌려드려요.")}</li>
           <li>· {t("하루")} {info?.limit ?? 5}{t("통까지 보낼 수 있어요.")} {info && <>({t("오늘")} {info.today}{t("통")})</>}</li>
