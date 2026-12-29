@@ -21,6 +21,7 @@ type Res = {
   rider: { o: LL; d: LL | null };
   overlap: { a: LL; b: LL } | null;
   compared?: number;
+  schedule?: { dayOk: boolean | null; timeDiff: number | null; fit: boolean; timeA: string; timeB: string } | null;
 };
 type Out = Res | { none: true } | { sameRole: true } | { skip: true };
 
@@ -65,6 +66,18 @@ export default function WithMe({ postId }: { postId: string }) {
         {d.destKm != null && <> · {t("도착지 사이")} <b className="num text-ink">{d.destKm}km</b></>}
         {d.onRoute && <> · <b className="text-mint">{t("가는 길 위")}</b></>}
       </p>
+      {d.schedule && (d.schedule.fit || d.schedule.dayOk === false || d.schedule.timeDiff != null) && (
+        <p data-block-id="C515" data-block-name="요일·시간 일치" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+          {d.schedule.fit ? (
+            <b className="rounded-full bg-mintSoft px-2.5 py-0.5 text-mint">{t("요일·시간 맞음")}</b>
+          ) : d.schedule.dayOk === false ? (
+            <b className="rounded-full bg-bg px-2.5 py-0.5 text-sub">{t("요일이 달라요")}</b>
+          ) : (
+            <b className="rounded-full bg-bg px-2.5 py-0.5 text-sub">{t("시간")} {d.schedule.timeDiff}{t("분 차이")}</b>
+          )}
+          {d.schedule.timeDiff != null && <span className="text-sub">{t("내 출발")} {d.schedule.timeA} · {t("상대 출발")} {d.schedule.timeB}</span>}
+        </p>
+      )}
       <OverlapMap d={d} />
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-sub">
         <li className="flex items-center gap-1"><span className="inline-block h-1 w-4 rounded" style={{ background: BLUE }} />{t("운전자 길")}</li>

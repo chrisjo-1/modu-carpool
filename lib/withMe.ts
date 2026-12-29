@@ -9,6 +9,7 @@ import { db } from "./server";
  */
 const RADIUS = 3;
 type LL = [number, number];
+export type Schedule = { dayOk: boolean | null; timeDiff: number | null; fit: boolean; timeA: string; timeB: string };
 export type WithMe = {
   mine: { origin: string; dest: string; kind: "post" | "commute" };
   myRole: "driver" | "rider";
@@ -23,10 +24,35 @@ export type WithMe = {
   overlap: { a: LL; b: LL } | null;
   /** 비교한 내 경로 수(내 글 + 출퇴근 정보, 같은 경로는 하나로) */
   compared: number;
+  /** 요일·시간 비교(내 출퇴근 정보와 비교했거나 시각을 모르면 null) */
+  schedule: Schedule | null;
 };
 
 type Pt = { lat: number | null; lng: number | null };
-type Cand = { origin: string; dest: string; kind: "post" | "commute"; o: Pt; d: Pt };
+type Sched = { regular: boolean; days: string; timeGo: string; departAt: number };
+type Cand = { origin: string; dest: string; kind: "post" | "commute"; o: Pt; d: Pt; sch?: Sched };
+
+/** 요일·시간 일치(2026-12-29 고도화): matchServer와 같은 규칙 — 정기 글은 days·time_go, 1회 글은 출발한 날·시각. 시각 차 30분 이내가 '맞음'. */
+const TIME_FIT_MIN = 30;
+const hmOf = (x: Sched) => {
+  if (x.regular) return /^\d{1,2}:\d{2}$/.test(x.timeGo) ? x.timeGo : "";
+  const k = new Date(x.departAt + 9 * 3600_000);
+  return `${k.getUTCHours()}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
+};
+const daysOf = (x: Sched) => (x.regular ? x.days : String(new Date(x.departAt + 9 * 3600_000).getUTCDay()));
+function schedule(a?: Sched, b?: Sched): Schedule | null {
+  if (!a || !b) return null;
+  const ta = hmOf(a), tb = hmOf(b);
+  let timeDiff: number | null = null;
+  if (/^\d{1,2}:\d{2}$/.test(ta) && /^\d{1,2}:\d{2}$/.test(tb)) {
+    const m = (t: string) => { const [h, mi] = t.split(":").map(Number); return h * 60 + mi; };
+    const d = Math.abs(m(ta) - m(tb));
+    timeDiff = Math.min(d, 1440 - d);
+  }
+  const da = daysOf(a), db_ = daysOf(b);
+  const dayOk = !da || !db_ || (!a.regular && !b.regular) ? null : [...da].some((d) => db_.includes(d));
+  return { dayOk, timeDiff, fit: timeDiff != null && timeDiff <= TIME_FIT_MIN && dayOk !== false, timeA: ta, timeB: tb };
+}
 
 function score(driver: Cand, rider: Cand) {
   const dc: Coords = { homeLat: driver.o.lat, homeLng: driver.o.lng, workLat: driver.d.lat, workLng: driver.d.lng };
@@ -70,14 +96,14 @@ function overlapOf(dc: Coords, rc: Coords): { a: LL; b: LL } | null {
 /** 결과: 비교할 내 정보가 없으면 {none}, 같은 역할 글이면 {sameRole}, 아니면 WithMe */
 export async function withMe(me: string, postId: string): Promise<WithMe | { none: true } | { sameRole: true } | null> {
   const sql = db();
-  const [p] = await sql`select p.id, p.user_id, p.role, p.origin, p.dest, p.origin_lat, p.origin_lng, p.dest_lat, p.dest_lng
+  const [p] = await sql`select p.id, p.user_id, p.role, p.origin, p.dest, p.origin_lat, p.origin_lng, p.dest_lat, p.dest_lng, p.regular, p.days, p.time_go, p.depart_at
     from posts p join users u on u.id = p.user_id
     where p.id = ${postId} and not u.blocked and u.withdrawn_at is null`;
   if (!p || p.origin_lat == null || String(p.user_id) === me) return null;
   const myRole: "driver" | "rider" = p.role === "driver" ? "rider" : "driver";
   // 비교 후보(2026-12-29 사용자 지시 '한 개만 비교하면 매칭률이 떨어짐, 내가 올린 글 중 가장 비슷한 경로와 비교(또는 전부)'):
   // 내가 올린 모든 글(역할·진행 여부 무관, 정기 먼저·최근 순 100개)과 내 출퇴근 정보를 전부 비교해 가장 높은 것을 쓴다.
-  const mine = await sql`select origin, dest, origin_lat, origin_lng, dest_lat, dest_lng from posts
+  const mine = await sql`select origin, dest, origin_lat, origin_lng, dest_lat, dest_lng, regular, days, time_go, depart_at from posts
     where user_id = ${me} and origin_lat is not null
     order by regular desc, created_at desc limit 100`;
   const cands: Cand[] = [];
@@ -91,7 +117,8 @@ export async function withMe(me: string, postId: string): Promise<WithMe | { non
   };
   for (const r of mine) {
     add({ origin: String(r.origin), dest: String(r.dest), kind: "post",
-      o: { lat: r.origin_lat, lng: r.origin_lng }, d: { lat: r.dest_lat ?? null, lng: r.dest_lng ?? null } });
+      o: { lat: r.origin_lat, lng: r.origin_lng }, d: { lat: r.dest_lat ?? null, lng: r.dest_lng ?? null },
+      sch: { regular: r.regular === true, days: String(r.days ?? ""), timeGo: String(r.time_go ?? ""), departAt: new Date(r.depart_at as string).getTime() } });
   }
   const [u] = await sql`select commute_origin, commute_dest, commute_olat, commute_olng, commute_dlat, commute_dlng from users where id = ${me}`;
   if (u && u.commute_olat != null) {
@@ -100,11 +127,16 @@ export async function withMe(me: string, postId: string): Promise<WithMe | { non
   }
   if (!cands.length) return { none: true };
   const them: Cand = { origin: String(p.origin), dest: String(p.dest), kind: "post",
-    o: { lat: p.origin_lat, lng: p.origin_lng }, d: { lat: p.dest_lat ?? null, lng: p.dest_lng ?? null } };
-  let best: (ReturnType<typeof score> & { c: Cand }) | null = null;
+    o: { lat: p.origin_lat, lng: p.origin_lng }, d: { lat: p.dest_lat ?? null, lng: p.dest_lng ?? null },
+    sch: { regular: p.regular === true, days: String(p.days ?? ""), timeGo: String(p.time_go ?? ""), departAt: new Date(p.depart_at as string).getTime() } };
+  let best: (ReturnType<typeof score> & { c: Cand; sc: Schedule | null }) | null = null;
   for (const c of cands) {
     const s = myRole === "driver" ? score(c, them) : score(them, c);
-    if (!best || s.pct > best.pct || (s.pct === best.pct && s.originKm < best.originKm)) best = { ...s, c };
+    const sc = schedule(c.sch, them.sch);
+    // 점수가 같으면 요일·시간이 맞는 경로를 먼저, 그다음 출발지가 가까운 쪽
+    const better = !best || s.pct > best.pct
+      || (s.pct === best.pct && ((sc?.fit ? 1 : 0) > (best.sc?.fit ? 1 : 0) || ((sc?.fit ? 1 : 0) === (best.sc?.fit ? 1 : 0) && s.originKm < best.originKm)));
+    if (better) best = { ...s, c, sc };
   }
   if (!best) return { none: true };
   const ll = (x: Pt): LL | null => (x.lat != null && x.lng != null ? [x.lat, x.lng] : null);
@@ -122,5 +154,6 @@ export async function withMe(me: string, postId: string): Promise<WithMe | { non
     rider: { o: ll(rdr.o) as LL, d: ll(rdr.d) },
     overlap: overlapOf(best.dc, best.rc),
     compared: cands.length,
+    schedule: best.sc,
   };
 }

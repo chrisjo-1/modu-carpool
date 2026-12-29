@@ -732,6 +732,12 @@ export function PostDetail({
           {post.cost === "fixed" && <div className="flex justify-between"><dt className="text-sub">{t("희망금액(1회)")}</dt><dd className="num font-semibold text-warn">{money(post.price ?? 0, lang)}</dd></div>}
           <div className="flex justify-between"><dt className="text-sub">{post.role === "driver" ? t("운전자입니다") : t("탑승자입니다")}</dt><dd>{user && !sample && post.ownerId ? <button data-block-id="B017" data-block-name="작성자 프로필" className="flex min-h-0 items-center gap-2 font-semibold underline decoration-line underline-offset-4" onClick={() => onProfile(post.ownerId as string)}><Avatar src={post.ownerPhoto} name={post.owner} role={post.role} size={32} />{post.owner}<TierBadge tier={post.ownerTier} /></button> : <span className="flex items-center gap-2 font-semibold"><Avatar src={post.ownerPhoto} name={post.owner} role={post.role} size={32} />{post.owner}<TierBadge tier={post.ownerTier} /></span>}</dd></div>
         </dl>
+        {!post.mine && !mineThread && !post.ended && post.status !== "closed" && post.status !== "progress" && user && !sample && (
+          <label className="block text-sm text-sub">
+            {t("한마디 (선택)")}
+            <textarea data-block-id="F010" className={`${field} mt-1`} rows={2} maxLength={300} placeholder={t("간단한 소개나 타는 곳을 적어 주세요.")} value={message} onChange={(e) => setMessage(e.target.value)} />
+          </label>
+        )}
         {post.originLat != null && post.originLng != null && (
           <PostRouteMap o={[post.originLat, post.originLng]} d={post.destLat != null && post.destLng != null ? [post.destLat, post.destLng] : null} role={post.role} />
         )}
@@ -747,9 +753,7 @@ export function PostDetail({
         {post.ownerBio && <p className="rounded-2xl bg-bg px-4 py-3 text-[15px] text-sub">{post.ownerBio}</p>}
         {post.note && <p className="whitespace-pre-wrap text-[16px] leading-relaxed">{post.note}</p>}
 
-        {post.cost === "fixed" ? (
-          <p className="rounded-2xl border border-[#F6D9C4] bg-warnSoft p-4 text-[14px] leading-relaxed text-[#7C2D12]">{t("운전자가 정한 카풀 비용입니다. 출퇴근 실비를 나누는 용도이며 결제는 당사자끼리 직접 합니다.")}</p>
-        ) : post.cost === "meter" && SHOW_METER ? (
+        {post.cost === "fixed" ? null : post.cost === "meter" && SHOW_METER ? (
           <div className="space-y-2 rounded-2xl border border-[#F6D9C4] bg-warnSoft p-4 text-[14px] leading-relaxed text-[#7C2D12]">
             <p>{t("비용 나눔은 출퇴근 카풀에 한해 실비를 나누는 용도입니다. 영리 목적의 운송은 법으로 금지되어 있습니다.")}</p>
             <a data-block-id="B010" data-block-name="미터기 열기" href={METER_URL} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-xl bg-white px-4 font-semibold text-ink">
@@ -865,12 +869,6 @@ export function PostDetail({
             <p data-block-id="C011" data-block-name="카풀 진행 중 안내" className="rounded-2xl bg-accentSoft px-4 py-4 text-center text-[15px] font-semibold text-accent">{t("카풀 진행 중인 글이에요. 지금은 신청을 받지 않습니다.")}</p>
           ) : (
           <div className="space-y-2">
-            {user && !sample && (
-              <label className="block text-sm text-sub">
-                {t("한마디 (선택)")}
-                <textarea data-block-id="F010" className={`${field} mt-1`} rows={2} maxLength={300} placeholder={t("간단한 소개나 타는 곳을 적어 주세요.")} value={message} onChange={(e) => setMessage(e.target.value)} />
-              </label>
-            )}
             <button
               data-block-id="B012"
               data-block-name="카풀 신청"
