@@ -210,20 +210,16 @@ export default function CreditCard({ toast, version }: { toast: (m: string) => v
             )}
           </div>
         )}
+        {/* 손편지매칭 칸은 연결을 다시 열 때(PENPAL_LINK_OPEN)만 보인다. 2026-12-30 사용자 지시로 준비 중 안내도 뺌 */}
+        {PENPAL_LINK_OPEN && (
         <div data-block-id="C059" data-block-name="손편지매칭 연결" className="rounded-2xl bg-bg p-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-[14px] font-semibold">{t("손편지매칭에서 크레딧 쓰기")}</p>
-            {PENPAL_LINK_OPEN ? (
-              <button type="button" data-block-id="B059" data-block-name="손편지매칭 연결 코드 받기" disabled={penpalBusy} onClick={penpalCode} className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white disabled:bg-bg disabled:text-sub">
-                {penpal ? t("새 코드 받기") : t("연결 코드 받기")}
-              </button>
-            ) : (
-              <span className="shrink-0 rounded-lg border border-line bg-white px-3 py-1.5 text-[13px] font-semibold text-sub">{t("준비 중")}</span>
-            )}
+            <button type="button" data-block-id="B059" data-block-name="손편지매칭 연결 코드 받기" disabled={penpalBusy} onClick={penpalCode} className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white disabled:bg-bg disabled:text-sub">
+              {penpal ? t("새 코드 받기") : t("연결 코드 받기")}
+            </button>
           </div>
-          {!PENPAL_LINK_OPEN ? (
-            <p className="mt-1 text-[13px] leading-relaxed text-sub">{t("손편지매칭 연결은 준비 중이에요. 손편지매칭을 더 다듬은 뒤 다시 열어 드릴게요.")}</p>
-          ) : penpal ? (
+          {penpal ? (
             <p className="mt-2 text-[13px] leading-relaxed text-sub">
               {t("손편지매칭 내 사서함 → 크레딧에 아래 두 가지를 입력해 주세요. 연결 코드는 10분 동안 한 번만 쓸 수 있어요.")}
               <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-ink">
@@ -238,6 +234,7 @@ export default function CreditCard({ toast, version }: { toast: (m: string) => v
             </p>
           )}
         </div>
+        )}
         {d.historyCount > 0 && (
           <div>
             <button data-block-id="B210" data-block-name="크레딧 내역 보기" aria-expanded={open} aria-controls="credit-history" onClick={toggle} className="flex w-full items-center justify-between rounded-xl border border-line px-4 text-[15px]">
