@@ -21,7 +21,7 @@ const ResetIcon = () => (
   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12a7 7 0 1 0 2.2-5.1" /><path d="M5 4.5v4h4" /></svg>
 );
 
-function Pick({ on, onClick, id, children, tone = "border-ink bg-white text-ink" }: { on: boolean; onClick: () => void; id: string; children: ReactNode; tone?: string }) {
+function Pick({ on, onClick, id, children, tone = "border-accent bg-accentSoft text-accent" }: { on: boolean; onClick: () => void; id: string; children: ReactNode; tone?: string }) {
   return (
     <button type="button" data-block-id={id} aria-pressed={on} onClick={onClick}
       className={`min-h-[44px] whitespace-nowrap rounded-full border px-4 text-[15px] ${on ? `${tone} font-semibold` : "border-line bg-white text-sub"}`}>
@@ -59,10 +59,10 @@ export default function HomeFilter(p: {
   const on = [
     p.role !== "all" && { k: "role", label: p.role === "driver" ? t("운전자만") : t("탑승자만"), tone: p.role === "rider" ? "border-mint bg-mintSoft text-mint" : accent, off: () => p.setRole("all") },
     p.sort !== "new" && { k: "sort", label: p.sort === "near" ? `${t("거리순")} · ${byLabel}` : t("출발순"), tone: accent, off: () => p.pickSort("new") },
-    p.regularOnly && { k: "regular", label: t("정기카풀"), tone: "border-ink bg-white text-ink", off: () => p.setRegular(false) },
-    p.mineOnly && { k: "mine", label: t("내 글"), tone: "border-ink bg-white text-ink", off: () => p.setMine(false) },
-    p.appliedOnly && { k: "applied", label: t("내가 신청한 글"), tone: "border-ink bg-white text-ink", off: () => p.setApplied(false) },
-    p.regionCount > 0 && { k: "region", label: `${t("지역")} ${p.regionCount}${t("곳")}`, tone: "border-ink bg-white text-ink", off: p.onRegion },
+    p.regularOnly && { k: "regular", label: t("정기카풀"), tone: accent, off: () => p.setRegular(false) },
+    p.mineOnly && { k: "mine", label: t("내 글"), tone: accent, off: () => p.setMine(false) },
+    p.appliedOnly && { k: "applied", label: t("내가 신청한 글"), tone: accent, off: () => p.setApplied(false) },
+    p.regionCount > 0 && { k: "region", label: `${t("지역")} ${p.regionCount}${t("곳")}`, tone: accent, off: p.onRegion },
   ].filter((x): x is { k: string; label: string; tone: string; off: () => void } => !!x);
   const typed = !!p.q.trim();
   const n = p.count.toLocaleString("ko-KR");
