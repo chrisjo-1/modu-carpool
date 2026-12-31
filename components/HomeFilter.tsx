@@ -47,6 +47,7 @@ export default function HomeFilter(p: {
   nearBy: By; setNearBy: (v: By) => void;
   regularOnly: boolean; setRegular: (v: boolean, quiet?: boolean) => void;
   mineOnly: boolean; setMine: (v: boolean) => void;
+  appliedOnly: boolean; setApplied: (v: boolean) => void;
   regionCount: number; onRegion: () => void; clearRegions: () => void;
   count: number; searching: boolean; onReset: () => void;
 }) {
@@ -60,6 +61,7 @@ export default function HomeFilter(p: {
     p.sort !== "new" && { k: "sort", label: p.sort === "near" ? `${t("거리순")} · ${byLabel}` : t("출발순"), tone: accent, off: () => p.pickSort("new") },
     p.regularOnly && { k: "regular", label: t("정기카풀"), tone: "border-ink bg-white text-ink", off: () => p.setRegular(false) },
     p.mineOnly && { k: "mine", label: t("내 글"), tone: "border-ink bg-white text-ink", off: () => p.setMine(false) },
+    p.appliedOnly && { k: "applied", label: t("내가 신청한 글"), tone: "border-ink bg-white text-ink", off: () => p.setApplied(false) },
     p.regionCount > 0 && { k: "region", label: `${t("지역")} ${p.regionCount}${t("곳")}`, tone: "border-ink bg-white text-ink", off: p.onRegion },
   ].filter((x): x is { k: string; label: string; tone: string; off: () => void } => !!x);
   const typed = !!p.q.trim();
@@ -133,9 +135,10 @@ export default function HomeFilter(p: {
               </div>
             )}
             <Group title={t("이것만 보기")}>
-              <Pick id="B619" on={!p.regularOnly && !p.mineOnly && p.regionCount === 0} onClick={() => { if (p.regularOnly) p.setRegular(false, true); p.setMine(false); if (p.regionCount > 0) p.clearRegions(); }}>{t("전체")}</Pick>
+              <Pick id="B619" on={!p.regularOnly && !p.mineOnly && !p.appliedOnly && p.regionCount === 0} onClick={() => { if (p.regularOnly) p.setRegular(false, true); p.setMine(false); p.setApplied(false); if (p.regionCount > 0) p.clearRegions(); }}>{t("전체")}</Pick>
               <Pick id="B002" on={p.regularOnly} onClick={() => p.setRegular(!p.regularOnly, true)}>{t("정기카풀")}</Pick>
               <Pick id="B008" on={p.mineOnly} onClick={() => p.setMine(!p.mineOnly)}>{t("내 글")}</Pick>
+              <Pick id="B628" on={p.appliedOnly} onClick={() => p.setApplied(!p.appliedOnly)}>{t("내가 신청한 글")}</Pick>
               <Pick id="B009" on={p.regionCount > 0} onClick={() => { setOpen(false); p.onRegion(); }}>{t("지역")}{p.regionCount > 0 ? ` ${p.regionCount}${t("곳")}` : ""}</Pick>
             </Group>
             <div className="flex gap-2 pt-1">

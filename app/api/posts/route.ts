@@ -70,6 +70,8 @@ export async function GET(req: Request) {
     const regularOnly = sp.get("regular") === "1";
     // 출발순(2026-12-27 사용자 지시): 정기카풀은 빼고 1회성 카풀만 출발 시각 순으로
     const oneTime = sp.get("onetime") === "1";
+    // 내가 신청한 글만(2026-12-31 사용자 지시): 대기·수락·거절 모두, 받아 둔 300건 밖의 글도. 로그인 안 했으면 0건
+    const applied = sp.get("applied") === "1";
     const offset = Math.max(0, Math.min(20000, Math.floor(Number(sp.get("offset")) || 0)));
     // 거리순(2026-11-15 사용자 지시 "출발지·도착지·둘 다 선택"): near=위도,경도 & by=o(출발지)·d(도착지)·b(둘 중 가까운 쪽).
     // 받아 둔 300건이 아니라 전체 글을 서버에서 거리순으로(끝난 글은 아래).
@@ -103,6 +105,7 @@ export async function GET(req: Request) {
           and (p.regular or p.depart_at > now() - interval '7 days' or not u.test)
           and not exists (select 1 from blocks k where (k.blocker = ${me} and k.blocked = p.user_id) or (k.blocker = p.user_id and k.blocked = ${me}))
           and (${role}::text is null or p.role = ${role}) and (not ${regularOnly} or p.regular) and (not ${oneTime} or not p.regular)
+          and (not ${applied} or exists (select 1 from requests rq where rq.post_id = p.id and rq.user_id = ${me}))
           and (${qw}::text[] is null or (select bool_and(case when w in ('정기', '정기카풀') then p.regular
                 else lower(concat_ws(' ', p.origin, p.dest, p.origin_area, p.dest_area, u.name, u.member_code, p.note)) like '%' || w || '%' end) from unnest(${qw}::text[]) w))`;
       return json({ total: Number(c[0]?.n ?? 0) });
@@ -130,6 +133,7 @@ export async function GET(req: Request) {
                     and not exists (select 1 from blocks k where (k.blocker = ${me} and k.blocked = p.user_id) or (k.blocker = p.user_id and k.blocked = ${me}))
                     and (${one}::uuid is null or p.id = ${one}::uuid)
                     and (${role}::text is null or p.role = ${role}) and (not ${regularOnly} or p.regular) and (not ${oneTime} or not p.regular)
+          and (not ${applied} or exists (select 1 from requests rq where rq.post_id = p.id and rq.user_id = ${me}))
           and (${qw}::text[] is null or (select bool_and(case when w in ('정기', '정기카풀') then p.regular
                           else lower(concat_ws(' ', p.origin, p.dest, p.origin_area, p.dest_area, u.name, u.member_code, p.note)) like '%' || w || '%' end) from unnest(${qw}::text[]) w))
                   -- 정기 매칭(워프 명단)에서 한꺼번에 올린 글(warp_code가 영문 코드)은 뒤로(2026-11-05 사용자 요청, 약 6천 건 예정):

@@ -186,16 +186,16 @@ const REGION_FILTER_ON = false;
  * 이 기기에만 저장하고 검색어는 저장하지 않는다. 거리순은 마지막 위치(약 100m 단위)를 함께 두었다가 바로 쓰고, 필터를 끄면 위치도 지운다.
  */
 type Sort = "soon" | "new" | "near";
-type Saved = { role: Role; sort: Sort; nearBy: "o" | "d" | "b"; regular: boolean; mine: boolean; here: { lat: number; lng: number; at: number } | null };
+type Saved = { role: Role; sort: Sort; nearBy: "o" | "d" | "b"; regular: boolean; mine: boolean; applied: boolean; here: { lat: number; lng: number; at: number } | null };
 function readFilters(): Saved {
-  const none: Saved = { role: "all", sort: "new", nearBy: "o", regular: false, mine: false, here: null };
+  const none: Saved = { role: "all", sort: "new", nearBy: "o", regular: false, mine: false, applied: false, here: null };
   try {
     const v = JSON.parse(localStorage.getItem(HOME_FILTER_KEY) ?? "null");
     if (!v || typeof v !== "object") return none;
     const h = v.here;
     const here = h && Number.isFinite(h.lat) && Number.isFinite(h.lng) ? { lat: h.lat, lng: h.lng, at: Number(h.at) || 0 } : null;
     const sort: Sort = v.sort === "soon" || (v.sort === "near" && here) ? v.sort : "new";
-    return { role: v.role === "driver" || v.role === "rider" ? v.role : "all", sort, nearBy: v.nearBy === "d" || v.nearBy === "b" ? v.nearBy : "o", regular: v.regular === true && sort !== "soon", mine: v.mine === true, here: sort === "near" ? here : null };
+    return { role: v.role === "driver" || v.role === "rider" ? v.role : "all", sort, nearBy: v.nearBy === "d" || v.nearBy === "b" ? v.nearBy : "o", regular: v.regular === true && sort !== "soon", mine: v.mine === true, applied: v.applied === true && v.mine !== true, here: sort === "near" ? here : null };
   } catch {
     return none;
   }
@@ -249,6 +249,8 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
   const regularTapped = useRef(false);
   // 내 글만 모아 보기. 켜면 각 내 글 아래에 매칭률 높은 상대 글을 보여 준다(2026-11-02).
   const [mineOnly, setMineOnly] = useState(saved.mine);
+  // 내가 신청한 글만(2026-12-31 사용자 지시). 내 글과는 겹칠 수 없어 하나를 켜면 다른 하나는 꺼진다.
+  const [appliedOnly, setAppliedOnly] = useState(saved.applied);
   // 정렬: 최신순(기본) · 가까운 순(내 위치 필요) · 출발 임박순
   const [sort, setSort] = useState<Sort>(saved.sort);
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(saved.here);
@@ -280,13 +282,13 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
 
   useEffect(() => {
     try {
-      if (role === "all" && sort === "new" && !regularOnly && !mineOnly) return localStorage.removeItem(HOME_FILTER_KEY);
+      if (role === "all" && sort === "new" && !regularOnly && !mineOnly && !appliedOnly) return localStorage.removeItem(HOME_FILTER_KEY);
       const at = sort === "near" && here ? { lat: Number(here.lat.toFixed(3)), lng: Number(here.lng.toFixed(3)), at: hereAt.current } : null;
-      localStorage.setItem(HOME_FILTER_KEY, JSON.stringify({ role, sort, nearBy, regular: regularOnly, mine: mineOnly, here: at } satisfies Saved));
+      localStorage.setItem(HOME_FILTER_KEY, JSON.stringify({ role, sort, nearBy, regular: regularOnly, mine: mineOnly, applied: appliedOnly, here: at } satisfies Saved));
     } catch {
       /* 저장소 없음 */
     }
-  }, [role, sort, nearBy, regularOnly, mineOnly, here]);
+  }, [role, sort, nearBy, regularOnly, mineOnly, appliedOnly, here]);
   // 거리순을 기억해 두고 돌아왔을 때: 위치 권한이 이미 허용된 경우에만 조용히 새 위치로 바꾼다(접속하자마자 권한 창을 띄우지 않음)
   useEffect(() => {
     if (saved.sort !== "near" || Date.now() - (saved.here?.at ?? 0) < 600000 || !navigator.permissions || !("geolocation" in navigator)) return;
@@ -340,6 +342,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     setQ("");
     setRegularOnly(false);
     setMineOnly(false);
+    setAppliedOnly(false);
     setSort("new");
     saveRegions(new Set());
   };
@@ -362,9 +365,11 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
   // 서버에서 전체 대상으로 거를 조건(2026-11-15 사용자 지시 "정기카풀만 보기가 200건대": 워프 정기카풀 5천여 건이 받아 둔 300건 밖에 있음)
   // 거리순이면 서버도 전체 글을 그 기준으로 정렬(위치는 약 100m 단위로 반올림)
   const nearKey = sort === "near" && here ? `near=${here.lat.toFixed(3)},${here.lng.toFixed(3)}&by=${nearBy}` : "";
-  const sk = [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : "", sort === "soon" ? "onetime=1" : "", nearKey].filter(Boolean).join("&");
+  const sk = [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : "", sort === "soon" ? "onetime=1" : "", appliedOnly ? "applied=1" : "", nearKey].filter(Boolean).join("&");
   const [hits, setHits] = useState<{ q: string; posts: Post[]; total: number } | null>(null);
   const loadingMore = useRef(false);
+  // 신청하거나 취소하면 신청한 글 목록을 다시 받는다
+  const reqKey = appliedOnly ? Object.keys(myReqs ?? {}).sort().join() : "";
   useEffect(() => {
     setMore([]);
     if (sample) return;
@@ -380,7 +385,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
       if (a.ok) setHits({ q: sk, posts: a.data.posts, total: c.ok ? c.data.total : a.data.posts.length });
     }, qKey ? 350 : 0);
     return () => clearTimeout(id);
-  }, [sk, sample]);
+  }, [sk, sample, reqKey]);
   const pool = useMemo(() => {
     const extra = sk ? (hits?.q === sk ? hits.posts : []) : more;
     if (!extra.length) return posts;
@@ -390,12 +395,14 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
 
   const list = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const appliedIds = appliedOnly && hits?.q === sk ? new Set(hits.posts.map((p) => p.id)) : null;
     const hit = pool.filter(
       (p) =>
         (role === "all" || p.role === role) &&
         (!regularOnly || !!p.regular) &&
         (sort !== "soon" || !p.regular) &&
         (!mineOnly || p.mine) &&
+        (!appliedOnly || !!myReqs?.[p.id] || !!appliedIds?.has(p.id)) &&
         (regions.size === 0 || postRegions(p).some((r) => regions.has(r))) &&
         // "정기카풀"이라고 검색해도 정기카풀 글이 나오게 한다.
         // 서버 검색과 같게: 띄어쓰기로 나눈 낱말이 모두 들어 있으면(지역 글씨 포함)
@@ -420,7 +427,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     return [...live, ...done];
     // 검색어·필터가 바뀔 때만 다시 계산한다(t는 언어가 바뀌면 달라진다).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, role, q, regularOnly, mineOnly, lang, here, sort, regions, nearBy]);
+  }, [pool, role, q, regularOnly, mineOnly, appliedOnly, reqKey, lang, here, sort, regions, nearBy]);
   useEffect(() => {
     if (!regularTapped.current) return;
     if (sk && hits?.q !== sk) return; // 서버 건수가 올 때까지 기다린다
@@ -440,7 +447,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
 
   useEffect(() => {
     setShown(PAGE);
-  }, [q, role, regularOnly, mineOnly, sort, here, regions, nearBy]);
+  }, [q, role, regularOnly, mineOnly, appliedOnly, sort, here, regions, nearBy]);
   // 필터 없이 보거나 검색만 할 때는 서버 기준 전체 건수, 그 밖의 필터는 받아 둔 글 기준
   // 내 글만·지역 필터는 받아 둔 글 기준, 그 밖(검색어·역할·정기)은 서버 기준 전체 건수
   const plain = !mineOnly && regions.size === 0;
@@ -470,7 +477,8 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
       <div className="space-y-2">
         <HomeFilter q={q} setQ={setQ} view={view} mapSeen={mapSeen} onView={() => { if (view === "list" && hintTap("C931")) return; markMapSeen(); setView((v) => (v === "map" ? "list" : "map")); }}
           role={role} setRole={setRole} sort={sort} pickSort={pickSort} locating={locating} hasHere={!!here} nearBy={nearBy} setNearBy={setNearBy}
-          regularOnly={regularOnly} setRegular={(v, quiet) => { regularTapped.current = !quiet; if (v && sort === "soon") setSort("new"); setRegularOnly(v); }} mineOnly={mineOnly} setMine={setMineOnly}
+          regularOnly={regularOnly} setRegular={(v, quiet) => { regularTapped.current = !quiet; if (v && sort === "soon") setSort("new"); setRegularOnly(v); }} mineOnly={mineOnly} setMine={(v) => { setMineOnly(v); if (v) setAppliedOnly(false); }}
+          appliedOnly={appliedOnly} setApplied={(v) => { setAppliedOnly(v); if (v) setMineOnly(false); }}
           regionCount={regions.size} onRegion={() => (REGION_FILTER_ON ? setRegionOpen((v) => !v) : setRegionSoon(true))} clearRegions={() => saveRegions(new Set())}
           count={fullCount} searching={!!sk && hits?.q !== sk} onReset={() => setAskReset("filter")} />
         {askReset && createPortal(
@@ -534,14 +542,14 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
 
       {view === "map" ? (
         <PostMap posts={list} onOpen={onOpen} here={here} driverView={!!driverMode}
-          pinQuery={sample || mineOnly || regions.size > 0 ? null : [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : ""].filter(Boolean).join("&")} />
+          pinQuery={sample || mineOnly || appliedOnly || regions.size > 0 ? null : [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : ""].filter(Boolean).join("&")} />
       ) : list.length === 0 && !sample && sk && hits?.q !== sk ? (
         // 서버 전체 검색 결과를 기다리는 동안은 '없어요' 대신 회색 틀(2026-11-29)
         <SkeletonCards />
       ) : list.length === 0 ? (
         <Card className="space-y-3 px-6 py-10 text-center">
-          <p className="text-[16px] font-semibold text-ink">{t("조건에 맞는 카풀이 아직 없어요.")}</p>
-          <p className="text-[14px] text-sub">{t("검색어나 필터를 바꾸거나, 직접 카풀을 올려 보세요.")}</p>
+          <p className="text-[16px] font-semibold text-ink">{appliedOnly ? t("조건에 맞는 신청한 글이 없어요.") : t("조건에 맞는 카풀이 아직 없어요.")}</p>
+          <p className="text-[14px] text-sub">{appliedOnly ? t("마음에 드는 카풀에 신청하면 여기에 모여요.") : t("검색어나 필터를 바꾸거나, 직접 카풀을 올려 보세요.")}</p>
           <div className="flex flex-col gap-2 pt-2">
             <button type="button" data-block-id="B006" data-block-name="필터 초기화" className={btnGhost} onClick={() => setAskReset("all")}>{t("필터 초기화")}</button>
             {onPost && <button type="button" data-block-id="B007" data-block-name="카풀 올리기" className={btnPrimary} onClick={onPost}>{t("카풀 올리기")}</button>}
