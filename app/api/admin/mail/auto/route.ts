@@ -1,4 +1,5 @@
 import { autoState, recentBounceRate, resumeAuto } from "@/lib/mailAuto";
+import { mailStability, stabilityText } from "@/lib/mailStable";
 import { body, ensureSchema, fail, isAdmin, json } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ export async function GET() {
   if (!(await isAdmin())) return json({ error: "관리자 로그인이 필요합니다." }, 401);
   try {
     await ensureSchema();
-    return json({ ...(await autoState()), bounce: await recentBounceRate() });
+    return json({ ...(await autoState()), bounce: await recentBounceRate(), stable: stabilityText(await mailStability()) });
   } catch (e) {
     return fail(e);
   }

@@ -1,5 +1,8 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+const MailDaily = dynamic(() => import("./MailDaily"), { ssr: false });
 
 type Segment = { key: string; label: string };
 type Campaign = { id: string; created_at: number; title: string; category: string; segment: string; only_consent: boolean; only_driver: boolean; subject: string; body: string | null; status: string; started_at: number | null; finished_at: number | null; sent: number; failed: number; retry: number; auto?: boolean; resend_all?: boolean; followup_of?: string | null; followup_mode?: string; opened?: number; clicked?: number; except_ids?: string[] | null };
@@ -108,7 +111,7 @@ export default function AdminSend() {
 
   // 발송 중인데 남은 대상이 없으면 완료로 바꾼다(남은 대상이 있으면 그대로 둔다)
   // 자동 이어 보내기(안전장치판): 상태·반송률 보기, 멈춤 풀기, 캠페인별 켜기/끄기
-  const [autoInfo, setAutoInfo] = useState<{ paused: boolean; reason: string; backfill: { done: boolean; found: number }; bounce: { sent: number; bounced: number; rate: number | null } } | null>(null);
+  const [autoInfo, setAutoInfo] = useState<{ paused: boolean; reason: string; backfill: { done: boolean; found: number }; bounce: { sent: number; bounced: number; rate: number | null }; stable?: string } | null>(null);
   const loadAuto = useCallback(async () => {
     const r = await fetch("/api/admin/mail/auto");
     if (r.ok) setAutoInfo(await r.json());
@@ -413,8 +416,9 @@ export default function AdminSend() {
         {autoInfo && (
           <div data-block-id="C450" data-block-name="자동 이어 보내기 상태" className={`rounded-2xl border p-4 text-sm ${autoInfo.paused ? "border-warn bg-warnSoft" : "border-line bg-white"}`}>
             <p className="font-semibold">자동 이어 보내기 (안전장치) {autoInfo.paused ? "· 멈춤" : "· 켜짐"}</p>
-            <p className="mt-1 text-sub">'자동'을 켠 발송 중 캠페인만 오전 9시~오후 8시에 하루 몫 안에서 10분마다 이어서 보내요. 최근 3일 반송률이 3%를 넘으면 스스로 멈추고 관리자에게 메일을 보내요.</p>
+            <p className="mt-1 text-sub">'자동'을 켠 발송 중 캠페인만 오전 9시~오후 8시에 하루 몫 안에서 10분마다 이어서 보내요. 최근 3일 반송률이 4%를 넘으면 스스로 멈추고 관리자에게 메일을 보내요.</p>
             <p className="mt-1">최근 3일 반송률: {autoInfo.bounce.rate === null ? `판단 전(보낸 ${autoInfo.bounce.sent}통, 300통부터 판단)` : `${(autoInfo.bounce.rate * 100).toFixed(1)}% (보낸 ${autoInfo.bounce.sent}통 중 반송 ${autoInfo.bounce.bounced}통)`}</p>
+            {autoInfo.stable && <p className="mt-0.5">발송 상태: {autoInfo.stable}</p>}
             <p className="mt-0.5 text-sub">반송 주소 정리: {autoInfo.backfill.done ? `끝남 (반송 ${autoInfo.backfill.found}건을 제외 목록에 넣음)` : `진행 중 (지금까지 ${autoInfo.backfill.found}건)`}</p>
             {autoInfo.paused && (
               <>
@@ -424,6 +428,7 @@ export default function AdminSend() {
             )}
           </div>
         )}
+        <MailDaily />
         <div className="flex items-center justify-between">
           <h2 className="text-[18px] font-bold">발송 목록</h2>
           <div className="flex items-center gap-2">

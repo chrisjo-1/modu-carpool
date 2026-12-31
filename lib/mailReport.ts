@@ -1,6 +1,8 @@
 import { audienceRows } from "./campaign";
 import { campaignAudience } from "./campaignRun";
 import { deliver } from "./mail";
+import { dayStatus, mailDaily, pctText } from "./mailDaily";
+import { mailStability, stabilityText } from "./mailStable";
 import { db } from "./server";
 import { smsSummary, smsTargets } from "./smsTargets";
 
@@ -62,7 +64,7 @@ export async function maybeSendMailReport(force = false): Promise<boolean> {
     } catch { left = null; }
     const title = esc(String(c.title));
     const domRows = dom.map((x) => `<tr><td>${x.d}</td><td align="right">${n(x.sent)}</td><td align="right">${n(x.bounced)} (${pct(Number(x.bounced), Number(x.sent))})</td><td align="right">${pct(Number(x.opened), Number(x.sent))}</td></tr>`).join("");
-    blocks.push(`<h3 style="margin:18px 0 6px;font-size:15px">${title}${c.auto && c.status === "sending" ? " · 자동 발송 중" : ""}${Number(c.daily_cap) > 0 ? ` · 하루 ${n(c.daily_cap)}통` : ""}</h3>
+    blocks.push(`<h3 style="margin:18px 0 6px;font-size:15px">${title}${c.auto && c.status === "sending" ? (c.wait_stable ? " · 자동 발송(안정될 때만)" : " · 자동 발송 중") : ""}${Number(c.daily_cap) > 0 ? ` · 하루 ${n(c.daily_cap)}통` : ""}</h3>
       <table cellpadding="4" style="border-collapse:collapse;font-size:13px">
         <tr><td>어제</td><td>보냄 <b>${n(c.d_sent)}</b></td><td>반송 ${n(c.d_bounced)} (${pct(Number(c.d_bounced), Number(c.d_sent))})</td><td>열람 ${n(c.d_opened)} (${pct(Number(c.d_opened), Number(c.d_sent))})</td><td>클릭 ${n(c.d_clicked)}</td></tr>
         <tr><td>누적</td><td>보냄 <b>${n(c.t_sent)}</b></td><td>반송 ${n(c.t_bounced)} (${pct(Number(c.t_bounced), Number(c.t_sent))})</td><td>열람 ${n(c.t_opened)} (${pct(Number(c.t_opened), Number(c.t_sent))})</td><td>클릭 ${n(c.t_clicked)}</td></tr>
@@ -82,13 +84,19 @@ export async function maybeSendMailReport(force = false): Promise<boolean> {
     smsText = "문자·알림톡 대상\n" + s.map((x) => `  ${x.label}: ${n(x.total)}명 (전화 ${n(x.phone)})`).join("\n");
   } catch { /* 명단 집계가 오래 걸리면 빼고 보낸다 */ }
 
+  const stable = await mailStability().then(stabilityText).catch(() => "");
+  // 어제까지 최근 7일 분석표(2026-12-31 사용자 지시). 오늘 줄은 아직 보내는 중이라 뺀다.
+  const week = (await mailDaily(8).catch(() => [])).filter((d) => d.day < today).slice(0, 7);
+  const weekHtml = week.length ? `<h3 style="margin:18px 0 6px;font-size:15px">매일 분석표 (최근 7일)</h3><table cellpadding="5" style="border-collapse:collapse;font-size:12px"><tr style="background:#F5F7FA"><th align="left">날짜</th><th>대량</th><th>반송</th><th>열람</th><th>개별</th><th>신고</th><th>7일</th><th>누적</th><th>상태</th></tr>${week.map((d) => `<tr style="border-top:1px solid #E5E8EB"><td>${d.day.slice(5)}</td><td align="right">${n(d.sent)}</td><td align="right">${pctText(d.bounced, d.sent)}</td><td align="right">${pctText(d.opened, d.sent)}</td><td align="right">${n(d.etcSent)}</td><td align="right">${n(d.complaints)}</td><td align="right">${pctText(d.wBounced, d.wSent)}</td><td align="right">${pctText(d.cBounced, d.cSent)}</td><td>${dayStatus(d)}</td></tr>`).join("")}</table>` : "";
+  const weekText = week.length ? "매일 분석표(최근 7일)\n" + week.map((d) => `  ${d.day.slice(5)}: 대량 ${n(d.sent)}통 · 반송 ${pctText(d.bounced, d.sent)} · 7일 ${pctText(d.wBounced, d.wSent)} · 누적 ${pctText(d.cBounced, d.cSent)} · ${dayStatus(d)}`).join("\n") + "\n\n" : "";
   const head = camps.length ? `어제(${day}) 메일 결과` : `어제(${day})는 보낸 대량 메일이 없어요`;
   const html = `<div style="font-family:sans-serif;color:#0f172a;max-width:640px">
     <h2 style="font-size:17px;margin:0 0 8px">${head}</h2>
-    ${paused ? `<p style="padding:8px 10px;border-radius:8px;background:#FFF4EC;color:#C2410C;font-size:13px">자동 발송 멈춤: ${esc(paused)}</p>` : `<p style="font-size:13px;color:#475569">자동 발송: 켜짐(반송률 3% 넘으면 자동으로 멈춤)</p>`}
-    ${blocks.join("")}${sms}
+    ${paused ? `<p style="padding:8px 10px;border-radius:8px;background:#FFF4EC;color:#C2410C;font-size:13px">자동 발송 멈춤: ${esc(paused)}</p>` : `<p style="font-size:13px;color:#475569">자동 발송: 켜짐(반송률 4% 넘으면 자동으로 멈춤)</p>`}
+    ${stable ? `<p style="font-size:13px;color:#475569">발송 상태: ${stable}</p>` : ""}
+    ${weekHtml}${blocks.join("")}${sms}
     <p style="margin-top:16px;font-size:12px;color:#64748b">반송·열람은 메일 회사가 알려 준 만큼만 셉니다(늦게 들어오는 반송은 다음 보고서에 반영). 전화번호·메일 주소는 넣지 않았어요.</p></div>`;
-  const text = `${head}\n${paused ? `자동 발송 멈춤: ${paused}\n` : ""}\n${lines.join("\n\n")}\n\n${smsText}`;
+  const text = `${head}\n${paused ? `자동 발송 멈춤: ${paused}\n` : ""}${stable ? `발송 상태: ${stable}\n` : ""}\n${weekText}${lines.join("\n\n")}\n\n${smsText}`;
   for (const addr of to) {
     await deliver({ kind: "mail-report-admin", category: "transactional", to: addr, subject: `[모두의카풀 관리자] ${head}`, html, text }).catch(() => false);
   }

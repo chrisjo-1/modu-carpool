@@ -86,10 +86,12 @@ export async function notifyUnreachableRequest(postId: string, requesterId: stri
     const inv = await makeLink(owner.id, owner.warpId, "req-invite", `p:${postId}`).catch(() => "");
     if (inv) {
       const smsBody = `[모두의카풀] 안녕하세요, 워프 후속 플랫폼 모두의카풀입니다. 회원님이 올리신 카풀(${route})에 함께 가고 싶다는 신청이 왔어요. 아래 링크로 들어와 확인하고 수락해 주세요. \n${inv}${privacyNoticeSms()}`;
-      const href = `sms:${owner.rawPhone}?body=${encodeURIComponent(smsBody)}`;
+      // 지메일 등은 메일 안 sms: 주소를 막아 눌러도 반응이 없다(2026-12-31) → 웹 화면을 거쳐 문자 앱을 연다. 주소에는 신청 번호만.
+      const rq = (await sql`select id from requests where post_id = ${postId} and user_id = ${requesterId} order by created_at desc limit 1`)[0];
+      const href = rq ? `${SITE_URL}/admin/sms?r=${rq.id}` : `${SITE_URL}/admin`;
       smsHtml = `<div style="margin:16px 0 0;padding:12px;border-radius:10px;background:#F1F5F9">
         <a href="${href}" style="display:block;text-align:center;padding:13px 10px;border-radius:10px;background:#00754A;color:#fff;font-size:15px;font-weight:700;text-decoration:none">글쓴이에게 문자 보내기</a>
-        <p style="margin:8px 0 0;font-size:12px;color:#64748b">누르면 문자 앱에 글쓴이 번호와 문구가 채워져요(밤 9시~아침 8시는 피해 주세요). 버튼이 안 열리면 아래 문구를 복사해 보내세요.</p>
+        <p style="margin:8px 0 0;font-size:12px;color:#64748b">누르면 열리는 화면에서 [문자 앱 열기]를 누르세요. 번호와 문구가 채워져요(관리자 로그인 필요, 밤 9시~아침 8시는 피해 주세요).</p>
         <p style="margin:6px 0 0;font-size:12px;white-space:pre-wrap;color:#334155">${esc(smsBody)}</p></div>`;
       smsPlain = `\n\n[글쓴이에게 보낼 문자 · ${owner.rawPhone}]\n${smsBody}`;
     }

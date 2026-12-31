@@ -17,6 +17,7 @@ export function campaignAudience(c: Record<string, unknown>): Audience {
     exceptCampaigns: Array.isArray(c.except_ids) ? (c.except_ids as unknown[]).map(String) : [],
     resendAll: !!c.resend_all,
     recentN: Number(c.recent_n ?? 0),
+    onlyDomains: Array.isArray(c.only_domains) ? (c.only_domains as unknown[]).map(String) : [],
   };
 }
 

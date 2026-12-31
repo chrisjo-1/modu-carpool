@@ -2,6 +2,7 @@ import { deliver } from "./mail";
 import { RETENTION_TEXT, personalize, renderHtml } from "./campaign";
 import { runCampaignBatch } from "./campaignRun";
 import { maybeSendMailReport } from "./mailReport";
+import { mailStability } from "./mailStable";
 import { db } from "./server";
 import { suppress } from "./unsub";
 
@@ -9,7 +10,7 @@ import { suppress } from "./unsub";
  * 대량 메일 자동 이어 보내기(안전장치판, 2026-11-05 사용자 선택 '나'):
  * - 관리자가 [발송]으로 시작하고 '자동 이어 보내기'를 켠 캠페인만, 하루 몫(campaignAllowance) 안에서 이어 보낸다.
  * - 오전 9시~오후 8시(한국 시각)에만. 밤 9시~아침 8시 금지는 runCampaignBatch에도 있다.
- * - 최근 3일 대량 메일 반송률이 3%를 넘으면 자동 발송을 멈추고 관리자에게 메일로 알린다(Resend는 4%를 넘으면 발송을 일시 정지할 수 있음).
+ * - 최근 3일 대량 메일 반송률이 BOUNCE_LIMIT(4%)를 넘으면 자동 발송을 멈추고 관리자에게 메일로 알린다(Resend는 4%를 넘으면 발송을 일시 정지할 수 있음).
  * - 사이트 접속 응답 뒤 10분에 한 번 실행(첫 화면을 막지 않음). 한 번에 캠페인 하나, 최대 300통.
  * 또 반송 정리: Resend 발송 목록에서 반송된 메일을 찾아 발송 제외 목록·mail_log.bounced_at에 넣는다(이어서 조금씩, 끝나면 멈춤).
  */
@@ -98,6 +99,21 @@ async function pause(reason: string) {
   }
 }
 
+/** '안정될 때만' 캠페인 중 100통 넘게 보냈고 최근 7일 반송률이 4%를 넘은 것은 그 캠페인의 자동 발송만 끈다(다른 캠페인은 계속). */
+async function stopBadGated() {
+  const bad = await db()`with s as (select l.campaign_id as id, count(*)::int as sent, count(l.bounced_at)::int as bounced
+      from mail_log l join mail_campaigns c on c.id = l.campaign_id
+      where c.wait_stable and c.auto and c.status = 'sending' and l.status = 'sent' and l.created_at > now() - interval '7 days' group by 1)
+    update mail_campaigns c set auto = false from s where s.id = c.id and s.sent >= 100 and s.bounced > s.sent * ${BOUNCE_LIMIT}::float8
+    returning c.title, s.sent, s.bounced`;
+  for (const b of bad) {
+    const text = `"${String(b.title)}"의 최근 7일 반송률이 ${((Number(b.bounced) / Number(b.sent)) * 100).toFixed(1)}%(보낸 ${b.sent}통 중 반송 ${b.bounced}통)라 이 캠페인의 자동 발송만 껐어요. 다른 캠페인은 계속 보내요.`;
+    for (const to of adminEmails()) {
+      await deliver({ kind: "mail-auto-paused", category: "transactional", to, subject: "[모두의카풀 관리자] 반송이 많은 캠페인 하나를 껐어요", html: `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`, text }).catch(() => false);
+    }
+  }
+}
+
 let lastTry = 0;
 /** GET /api/posts 응답 뒤에 부른다. 10분에 한 번(인스턴스 + DB 기록으로 겹치지 않게). */
 export async function maybeRunAutoMail() {
@@ -126,8 +142,11 @@ export async function maybeRunAutoMail() {
   }
 
   // 3) 자동을 켠 발송 중 캠페인 하나(마지막 실행이 오래된 것부터)
+  // '안정될 때만'(wait_stable) 캠페인은 반송·스팸 신고가 안정일 때만 후보에 넣고, 그 캠페인만의 반송률이 높으면 그것만 끈다
+  await stopBadGated();
+  const stable = (await mailStability()).stable;
   const next = await sql`select c.id, c.title from mail_campaigns c
-    where c.auto and c.status = 'sending'
+    where c.auto and c.status = 'sending' and (${stable} or not c.wait_stable)
     order by (select max(r.created_at) from mail_runs r where r.campaign_id = c.id) asc nulls first, c.created_at limit 1`;
   if (!next.length) return;
   const t0 = Date.now();

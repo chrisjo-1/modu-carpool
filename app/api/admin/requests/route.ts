@@ -4,7 +4,7 @@ import { blockedPhones, isContactBlocked } from "@/lib/contactBlock";
 import { ensureAccount, makeLink } from "@/lib/kakao";
 import { notesFor } from "@/lib/phoneNotes";
 import { deliver } from "@/lib/mail";
-import { body, clientIp, db, ensureSchema, fail, hasDb, isAdmin, json } from "@/lib/server";
+import { body, clientIp, currentUserId, db, ensureSchema, fail, hasDb, isAdmin, isAdminMember, json } from "@/lib/server";
 import { suppressedNow } from "@/lib/unsub";
 
 export const dynamic = "force-dynamic";
@@ -111,13 +111,14 @@ const smsText = (t: Target, link: string) =>
 /**
  * POST {action:'mail', ids:[신청ID…]} : 대기 신청의 글쓴이에게 안내 메일(회원별 14일 링크 /s/코드 → 가입 미완료면 비번 설정 → 그 글).
  *        같은 글쓴이는 하루 한 번(mail_log kind 'req-wait'), 수신거부·탈퇴 주소 제외.
- * POST {action:'sms', id:신청ID} : 같은 링크가 담긴 문자 문구.
+ * POST {action:'sms', id:신청ID} : 같은 링크가 담긴 문자 문구 + 글쓴이 휴대폰(관리자 메일 버튼이 여는 /admin/sms 용).
  */
 export async function POST(req: Request) {
-  if (!(await isAdmin())) return json({ error: "관리자 로그인이 필요합니다." }, 401);
   try {
     await ensureSchema();
     const b = await body(req);
+    // 문자 문구는 관리자 메일로 로그인한 회원도(메일 버튼 → /admin/sms), 메일 발송은 관리자 화면 로그인만
+    if (!(b.action === "sms" ? await isAdminMember(await currentUserId()) : await isAdmin())) return json({ error: "관리자 로그인이 필요합니다." }, 401);
     const sql = db();
     if (b.action === "sms") {
       const id = String(b.id ?? "");
@@ -128,7 +129,12 @@ export async function POST(req: Request) {
       if (await isContactBlocked(t.ownerId, t.warpId)) return json({ error: "연락 금지로 지정된 회원이에요. 문자를 보내지 않아요." }, 403);
       if (t.warpId) await ensureAccount(t.warpId).catch(() => null);
       const link = await makeLink(t.ownerId, t.warpId, "req-invite", `p:${t.postId}`);
-      return json({ ok: true, text: smsText(t, link) });
+      const [o] = await sql`select u.contact,
+          (select l.phone from legacy_members l where l.matched_user = u.id and coalesce(l.phone, '') <> '' and not coalesce(l.withdrawn, false) order by (l.src_no like '신워프%') desc limit 1) as lphone
+        from users u where u.id = ${t.ownerId}`;
+      const phone = phoneOf(o?.lphone) || phoneOf(o?.contact);
+      if (phone) await sql`insert into phone_view_log (kind, ref, ip) values ('request', ${`신청 문자 ${id}`}, ${clientIp(req)})`.catch(() => {});
+      return json({ ok: true, text: smsText(t, link), phone, route: t.route });
     }
     if (b.action !== "mail") return json({ error: "잘못된 요청입니다." }, 400);
     const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).filter((v: string) => /^[0-9a-f-]{36}$/i.test(v)).slice(0, 200);

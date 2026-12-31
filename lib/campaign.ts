@@ -37,6 +37,8 @@ export type Audience = {
   resendAll?: boolean;
   /** 최근 가입 n명만: 신워프 명단의 워프 가입일(joined_on)이 가장 최근인 n명에 연결된 계정만(0·없음 = 제한 없음). 2026-11-30 장애 안내 */
   recentN?: number;
+  /** 이 메일 도메인만(빈 배열·없음 = 제한 없음). 2026-12-31 구워프는 gmail·naver만 */
+  onlyDomains?: string[];
 };
 
 /** 받는 사람 호칭: 제목·본문의 {{코드님}}을 고유코드 + "님"(코드가 없으면 "회원님")으로 바꾼다 */
@@ -72,6 +74,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
   const mk = a.marketing === true;
   const exc: string[] = a.exceptCampaigns ?? [];
   const recentN = Math.max(0, Math.floor(Number(a.recentN ?? 0)));
+  const doms: string[] = a.onlyDomains ?? [];
   const has = (s: Segment) => a.segments.includes(s);
   const inUsers = has("members") || has("pw_unset") || has("new_warp") || has("legacy_joined") || has("new_warp_unjoined");
   const inLegacy = has("warp_unjoined") || has("legacy_unjoined") || has("old_warp_unjoined");
@@ -87,6 +90,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
       where not l.withdrawn and coalesce(l.email_norm, '') <> ''
         and split_part(lower(l.email_norm), '@', 2) <> all(${APPLE_MAIL_DOMAINS}::text[])
         and split_part(lower(l.email_norm), '@', 2) <> all(${SKIP_DOMAINS}::text[])
+        and (cardinality(${doms}::text[]) = 0 or split_part(lower(l.email_norm), '@', 2) = any(${doms}::text[]))
         and (split_part(split_part(lower(l.email_norm), '@', 2), '.', 1) <> all(${TYPO_LABELS}::text[]) or split_part(lower(l.email_norm), '@', 2) = any(${GOOD_DOMAINS}::text[]))
         and (${before}::timestamptz is null or l.imported_at <= ${before}::timestamptz)
         and (
@@ -112,6 +116,7 @@ export async function audienceRows(a: Audience, opt: { campaignId?: string | nul
     const rows = (await sql`select u.id as user_id, lower(u.email) as email, u.member_code as code from users u
       where not u.test and not u.blocked and u.withdrawn_at is null and coalesce(u.email, '') <> ''
         and split_part(lower(u.email), '@', 2) <> all(${APPLE_MAIL_DOMAINS}::text[])
+        and (cardinality(${doms}::text[]) = 0 or split_part(lower(u.email), '@', 2) = any(${doms}::text[]))
         and (${before}::timestamptz is null or u.created_at <= ${before}::timestamptz)
         and (
           ${has("members")}
