@@ -2,12 +2,10 @@
 import { AutoSetup, type AutoSetupValue } from "./AutoPosts";
 import { PLACE_PICK_MSG, hasCoord } from "@/lib/placeRule";
 import { nextSameSlot, slotLabel } from "@/lib/repost";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { priceAllowedAt } from "@/lib/time";
 import { defaultRoleFor, type Place, type Post, type User } from "@/lib/types";
 import CarGateSheet from "./CarGate";
-import PhotoGateSheet from "./PhotoGate";
-import { PHOTO_REQUIRED } from "@/lib/photoRequired";
 import { CostField } from "./Commute";
 import { TagPicker } from "./Keywords";
 import PlaceField from "./PlaceField";
@@ -76,9 +74,6 @@ export default function PostForm({
   // 운전자 글은 차량번호와 차량 사진이 있어야 올릴 수 있다.
   const [carGate, setCarGate] = useState(false);
   const carOk = !!user?.carNo && !!user?.carPhoto;
-  // 프로필 사진이 없으면 서버가 돌려준 안내로 사진 팝업을 띄운다.
-  const [photoGate, setPhotoGate] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
 
   // 평일 출퇴근 시간대(오전 7~9시, 오후 6~8시) 출발일 때만 금액을 적을 수 있다.
   const allowed = kind === "commute" && priceAllowedAt(new Date(at).getTime());
@@ -119,7 +114,7 @@ export default function PostForm({
       tags,
     });
     setBusy(false);
-    if (!r.ok) return r.error === PHOTO_REQUIRED ? setPhotoGate(true) : toast(t(r.error));
+    if (!r.ok) return toast(t(r.error));
     if (!initial) {
       setOrigin(empty);
       setDest(empty);
@@ -137,9 +132,8 @@ export default function PostForm({
   };
 
   const form = (
-    <form ref={formRef} onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4">
       {carGate && <CarGateSheet onClose={() => setCarGate(false)} user={user} toast={toast} />}
-      {photoGate && <PhotoGateSheet onClose={() => setPhotoGate(false)} onSaved={() => formRef.current?.requestSubmit()} toast={toast} />}
       <Card className="space-y-4 p-5">
         {/* 간편등록(2026-11-13 사용자 지시): 지난 이동을 그대로 불러와 채운다 */}
         {!initial && !copy && onCopy && (

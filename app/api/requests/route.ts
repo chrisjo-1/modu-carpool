@@ -1,7 +1,7 @@
 import { driverTier } from "@/lib/types";
 import { notify, warpRequestMail } from "@/lib/mail";
 import { pushText, sendPush } from "@/lib/push";
-import { PHOTO_REQUIRED, hasPhoto, isVerified } from "@/lib/verify";
+import { needProfileBody, profileReady, isVerified } from "@/lib/verify";
 import { body, currentUserId, db, ensureSchema, fail, isAdminMember, isUuid, json, needLogin, carPhotoUrl, photoUrl, text } from "@/lib/server";
 import { nextOccurrence } from "@/lib/time";
 import { notifyUnreachableRequest } from "@/lib/unreachableNotify";
@@ -115,14 +115,14 @@ export async function POST(req: Request) {
     // 서로 상관없는 확인을 한꺼번에 보내고, 결과는 예전과 같은 순서로 따진다.
     const [verified, photo, isAdm, cnt, post] = await Promise.all([
       isVerified(me),
-      hasPhoto(me),
+      profileReady(me),
       isAdminMember(me),
       sql`select count(*)::int as n from requests where user_id = ${me}
         and created_at >= (date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul')`,
       sql`select user_id, status, origin, dest, demo, source, (not regular and depart_at <= now()) as ended from posts where id = ${b.postId}`,
     ]);
     if (!verified) return json({ error: "이메일 인증을 마치면 카풀을 신청할 수 있어요. 메일함을 확인해 주세요." }, 403);
-    if (!photo) return json({ error: PHOTO_REQUIRED }, 403);
+    if (!photo) return json(needProfileBody, 403);
     // 하루 카풀 신청 5건(한국 날짜 기준, 2026-11-28 사용자 지시 '하루에 너무 많은 신청 — 5건으로 제한'). 관리자 회원은 제외
     if (!isAdm && Number(cnt[0].n) >= DAILY_REQUEST_LIMIT) return json({ error: `카풀 신청은 하루 ${DAILY_REQUEST_LIMIT}건까지 할 수 있어요. 내일 다시 신청해 주세요.` }, 429);
     if (post.length && post[0].demo) return json({ error: "예시 글에는 신청할 수 없어요." }, 400);
@@ -165,6 +165,7 @@ export async function PATCH(req: Request) {
   try {
     await ensureSchema();
     const sql = db();
+    if (b.status === "accepted" && !(await profileReady(me))) return json(needProfileBody, 403);
     const before = await sql`select status from requests where id = ${b.id}`;
     const rows = await sql`
       update requests r set status = ${b.status} from posts p

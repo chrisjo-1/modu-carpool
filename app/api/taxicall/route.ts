@@ -1,7 +1,7 @@
 import { callerReady } from "@/lib/call";
 import { TAXI_DAILY_LIMIT, acceptTaxiCall, createTaxiCall, incomingTaxiCall, taxiStatus } from "@/lib/taxicall";
 import { contactLabel } from "@/lib/types";
-import { PHOTO_REQUIRED, hasPhoto } from "@/lib/verify";
+import { needProfileBody, profileReady } from "@/lib/verify";
 import { body, currentUserId, ensureSchema, fail, isUuid, json, needLogin } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     await ensureSchema();
     // 새 택시동승 호출은 준비 중(2026-11-24 사용자 지시). 이미 받은 호출 수락은 그대로 둔다.
     if (b.action !== "accept") return json({ error: "택시동승 호출은 현재 준비 중이에요." }, 403);
-    if (!(await hasPhoto(me))) return json({ error: PHOTO_REQUIRED }, 403);
+    if (!(await profileReady(me))) return json(needProfileBody, 403);
     if (b.action === "accept") {
       if (!isUuid(b.callId)) return json({ error: "잘못된 요청입니다." }, 400);
       const r = await acceptTaxiCall(me, String(b.callId));

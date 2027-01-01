@@ -17,7 +17,7 @@ import { notifyRouteAlerts } from "@/lib/alerts";
 import { notifyDrivers } from "@/lib/drivers";
 import { CAR_REQUIRED, carReady } from "@/lib/car";
 import { grant } from "@/lib/credits";
-import { PHOTO_REQUIRED, hasPhoto, isVerified } from "@/lib/verify";
+import { needProfileBody, profileReady, isVerified } from "@/lib/verify";
 import { allowedTags, getKeywords, tagLabels } from "@/lib/keywords";
 import { body, currentUserId, db, ensureSchema, fail, hasDb, isUuid, json, needLogin, carPhotoUrl, photoUrl, text } from "@/lib/server";
 import { samplePosts } from "@/lib/sample";
@@ -270,14 +270,14 @@ export async function POST(req: Request) {
     // 서로 상관없는 확인을 한꺼번에 보내고, 결과는 예전과 같은 순서로 따진다.
     const [verified, photo, car, open, kws, had] = await Promise.all([
       isVerified(me),
-      hasPhoto(me),
+      profileReady(me),
       v.role === "driver" ? carReady(me) : Promise.resolve(true),
       sql`select count(*)::int as n from posts where user_id = ${me} and status = 'open' and not regular and depart_at > now()`,
       getKeywords(),
       sql`select 1 from posts where user_id = ${me} limit 1`,
     ]);
     if (!verified) return json({ error: "이메일 인증을 마치면 글을 올릴 수 있어요. 메일함을 확인해 주세요." }, 403);
-    if (!photo) return json({ error: PHOTO_REQUIRED }, 403);
+    if (!photo) return json(needProfileBody, 403);
     if (!car) return json({ error: CAR_REQUIRED }, 403);
     if ((open[0].n as number) >= 10) return json({ error: "진행 중인 글은 10개까지 올릴 수 있습니다." }, 429);
     const tags = allowedTags(kws, r.tags, v.role, v.cost);
@@ -334,7 +334,7 @@ export async function PUT(req: Request) {
   try {
     await ensureSchema();
     if (!(await isVerified(me))) return json({ error: "이메일 인증을 마치면 글을 올릴 수 있어요. 메일함을 확인해 주세요." }, 403);
-    if (!(await hasPhoto(me))) return json({ error: PHOTO_REQUIRED }, 403);
+    if (!(await profileReady(me))) return json(needProfileBody, 403);
     const sql = db();
     if (role === "driver" && !(await carReady(me))) return json({ error: CAR_REQUIRED }, 403);
     const tags = allowedTags(await getKeywords(), b.tags, role, c.cost);

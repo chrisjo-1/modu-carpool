@@ -2,7 +2,7 @@ import { PLACE_PICK_MSG } from "@/lib/placeRule";
 import { notifyRouteAlerts } from "@/lib/alerts";
 import { CAR_REQUIRED, carReady } from "@/lib/car";
 import { grant } from "@/lib/credits";
-import { isVerified } from "@/lib/verify";
+import { isVerified, needProfileBody, profileReady } from "@/lib/verify";
 import { body, currentUserId, db, ensureSchema, fail, json, needLogin, text } from "@/lib/server";
 import { MAX_PRICE, nextOccurrence, priceAllowedRegular, toMinutes } from "@/lib/time";
 
@@ -23,7 +23,7 @@ function coord(lat: unknown, lng: unknown): [number | null, number | null] {
  * - other: 출퇴근이 아니면 주요 이동경로만 프로필에 저장한다(게시하지 않는다).
  * 금액은 정기카풀 시간대 규칙(평일 출근 시간대)에 맞을 때만 받는다. 아니면 무료 카풀로 올린다.
  * 역할(운전해요/타고 가요)을 이 화면에서 고르고 users.role_pref에 저장한다. 탑승자는 차량 등록을 묻지 않는다.
- * 첫 글은 프로필 사진 없이도 올린다(신청·채팅·CALL 때 사진을 요구한다). 가입 직후 이탈을 줄이기 위해서다.
+ * 첫 글도 프로필 사진·연락 방법이 있어야 올린다(2027-01-01 사용자 지시, 그 전에는 사진 없이 올렸다).
  */
 export async function POST(req: Request) {
   const me = await currentUserId();
@@ -50,6 +50,7 @@ export async function POST(req: Request) {
   try {
     await ensureSchema();
     if (!(await isVerified(me))) return json({ error: "이메일 인증을 마치면 등록할 수 있어요. 메일함을 확인해 주세요." }, 403);
+    if (kind === "commute" && !(await profileReady(me))) return json(needProfileBody, 403);
     const sql = db();
     await sql`update users set commute_kind = ${kind}, commute_origin = ${origin}, commute_dest = ${dest},
       commute_olat = ${oLat}, commute_olng = ${oLng}, commute_dlat = ${dLat}, commute_dlng = ${dLng},
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
     if (pickedRole) await sql`update users set role_pref = ${pickedRole} where id = ${me}`;
     if (kind === "other") return json({ ok: true, posted: false });
 
-    // 정기카풀 자동 게시: 운전자는 차량 조건만 본다(사진은 신청·채팅 때 요구). 안 맞으면 프로필만 저장하고 이유를 알려 준다.
+    // 정기카풀 자동 게시: 운전자는 차량 조건도 본다. 안 맞으면 프로필만 저장하고 이유를 알려 준다.
     const u = await sql`select role_pref from users where id = ${me}`;
     const role = u[0]?.role_pref === "rider" ? "rider" : "driver";
     if (role === "driver" && !(await carReady(me))) return json({ ok: true, posted: false, reason: CAR_REQUIRED });

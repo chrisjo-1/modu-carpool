@@ -483,7 +483,7 @@ export async function PATCH(req: Request) {
     if (!gender) return json({ error: "성별을 선택해 주세요." }, 400);
     if (!rolePref) return json({ error: "역할(운전자 또는 탑승자)을 선택해 주세요." }, 400);
     // 연락 방법과 아이디는 필수다(신청이 수락된 상대에게만 보인다).
-    if (!contactType || !text(b.contact, 60)) return json({ error: "연락 방법과 아이디를 입력해 주세요." }, 400);
+    if (!contactType || text(b.contact, 60).length < 2) return json({ error: "연락 방법과 아이디를 입력해 주세요." }, 400);
     // 하는 일·소속 학교(선택): 매칭에만 쓴다. 학교는 대학(원)생일 때만 저장, 캠퍼스는 목록에 있는 학교면 그 목록 안에서만.
     const occupation = OCCUPATION_LABEL[String(b.occupation ?? "")] ? String(b.occupation) : "";
     const school = occupation === "student" ? text(b.school, 40) : "";
@@ -516,6 +516,8 @@ export async function PUT(req: Request) {
     if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) return json({ error: "사진 파일을 확인해 주세요." }, 400);
     data = m[1];
   }
+  // 프로필 사진은 필수라 바꾸기만 되고 지울 수는 없다(2027-01-01). 개인정보 삭제·탈퇴는 그대로 사진을 지운다.
+  if (!car && !data) return json({ error: "프로필 사진은 필수예요. 다른 사진으로 바꿀 수는 있어요." }, 400);
   try {
     await ensureSchema();
     const v = data ? Math.floor(Date.now() / 1000) : 0;

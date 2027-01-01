@@ -226,21 +226,13 @@ export default function Me({
   const shownMine = mine.filter((p) => p.status !== "hidden");
 
   const savePhoto = async (photo: string) => {
-    // 삭제는 크레딧이 차감되므로 금액을 알리고 확인받는다. 변경(다른 사진으로 바꾸기)은 차감 없음.
-    let amount = 0;
-    if (!photo) {
-      const c = await api<{ rules: { photo?: number } }>("/api/credits", "GET");
-      amount = c.ok ? (c.data.rules.photo ?? 0) : 0;
-      if (amount > 0 && !window.confirm(`${t("사진을 삭제하면 크레딧이 차감돼요.")} (-${amount.toLocaleString("ko-KR")}) ${t("계속할까요?")}`)) return;
-    }
     setBusy(true);
     const r = await api<{ user: User; credit?: number }>("/api/auth", "PUT", { photo });
     setBusy(false);
     if (!r.ok) return toast(t(r.error));
     setUser(r.data.user);
-    if (photo && r.data.credit) return toast(`${t("사진을 등록했어요.")} ${t("프로필 사진 등록 축하 크레딧이 적립됐어요.")} +${r.data.credit.toLocaleString("ko-KR")}`);
-    if (!photo && r.data.credit) return toast(`${t("사진을 삭제했어요.")} ${r.data.credit.toLocaleString("ko-KR")}`);
-    toast(t(photo ? "사진을 등록했어요." : "사진을 삭제했어요."));
+    if (r.data.credit) return toast(`${t("사진을 등록했어요.")} ${t("프로필 사진 등록 축하 크레딧이 적립됐어요.")} +${r.data.credit.toLocaleString("ko-KR")}`);
+    toast(t("사진을 등록했어요."));
   };
 
   const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -354,7 +346,7 @@ export default function Me({
             </div>
             {needProfile && (
               <p data-block-id="C096" data-block-name="사진 등록 안내" className="rounded-xl bg-warnSoft px-4 py-3 text-[14px] leading-relaxed text-[#7C2D12]">
-                {!user.photo ? t("카풀을 올리거나 신청·호출하려면 프로필 사진이 필요해요. 본인 사진이 원칙이며, AI로 보정한 사진이나 얼굴이 나오지 않는 전신 사진도 가능해요.") : t("연락 방법과 성별을 입력해 주세요.")}
+                {!user.photo ? t("프로필 사진과 연락 방법은 필수예요. 등록해야 카풀을 올리거나 신청·수락할 수 있어요. 본인 사진이 원칙이며, AI로 보정한 사진이나 얼굴이 나오지 않는 전신 사진도 가능해요.") : t("연락 방법과 성별을 입력해 주세요.")}
               </p>
             )}
             {isDaumMail(user.email) && (
@@ -389,7 +381,6 @@ export default function Me({
                 <div data-block-id="C042" data-block-name="프로필 사진" className="space-y-1">
                   <div className="flex flex-wrap gap-x-4">
                     <button type="button" data-block-id="B044" data-block-name="사진 등록" disabled={busy} className="min-h-0 py-1 text-[15px] font-semibold text-accent" onClick={() => file.current?.click()}>{user.photo ? t("사진 변경") : t("사진 등록")}</button>
-                    {user.photo && <button type="button" data-block-id="B045" data-block-name="사진 삭제" disabled={busy} className="min-h-0 py-1 text-[15px] text-sub underline" onClick={() => savePhoto("")}>{t("사진 삭제")}</button>}
                   </div>
                   <p data-block-id="C058" data-block-name="사진 안내" className="text-[13px] leading-relaxed text-sub">{t("본인 사진이 원칙이며, AI로 보정한 사진이나 얼굴이 나오지 않는 전신 사진도 가능해요.")}</p>
                 </div>

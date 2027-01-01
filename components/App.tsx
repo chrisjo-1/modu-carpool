@@ -813,7 +813,8 @@ export default function App({ seo }: { seo?: React.ReactNode } = {}) {
         {!booted && !splashTimedOut && <TopLoading />}
         <NoticePopup userId={user?.id ?? null} focus={noticeFocus} />
         {booted && !preview && <LaunchPopup />}
-        {booted && !preview && user && user.consented !== false && !user.test && <ProfileGate user={user} onGo={() => setTab("me")} />}
+        {/* preview는 로그인한 회원도 앱을 새로 열면 켜져 있어서(둘러보기 기본값) 여기서는 보지 않는다 */}
+        {booted && user && user.consented !== false && <ProfileGate user={user} />}
         {booted && !preview && user && user.consented !== false && !user.test && isDaumMail(user.email) && <MailGate user={user} onGo={() => setTab("me")} />}
         {user && !user.test && <FortunePopup auto={booted && !preview && user.consented !== false} />}
         {booted && installGate !== "off" && !linkVisit && !resetToken && !withdrawToken && !counselOpen && !leaveOpen && <InstallGate mode={installGate} />}

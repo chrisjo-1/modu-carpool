@@ -39,4 +39,10 @@ export async function hasPhoto(userId: string) {
   return Number(r[0]?.photo_v) > 0;
 }
 
-export { PHOTO_REQUIRED } from "./photoRequired";
+/** 카풀 등록·신청·수락·CALL·쪽지 앞에서: 프로필 사진과 연락 방법(종류+아이디)이 모두 있어야 한다(2027-01-01 사용자 지시) */
+export async function profileReady(userId: string) {
+  const r = await db()`select photo_v > 0 and coalesce(contact, '') <> '' and coalesce(contact_type, '') <> '' as ok from users where id = ${userId}`;
+  return r[0]?.ok === true;
+}
+
+export { needProfileBody } from "./photoRequired";

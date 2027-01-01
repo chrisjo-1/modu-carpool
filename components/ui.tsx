@@ -166,6 +166,13 @@ export function TierBadge({ tier, size = "sm" }: { tier?: string | null; size?: 
   );
 }
 
+/** 필수 프로필 등록 창을 띄우고 끝날 때까지 기다린다. 받을 창이 없으면(로그인 전 등) 바로 false */
+function askProfile(): Promise<boolean> {
+  return new Promise((done) => {
+    if (window.dispatchEvent(new CustomEvent("modu:need-profile", { detail: done, cancelable: true }))) done(false);
+  });
+}
+
 export async function api<T = Record<string, unknown>>(url: string, method = "GET", data?: unknown): Promise<{ ok: boolean; data: T; error: string }> {
   try {
     const res = await fetch(url, {
@@ -174,6 +181,8 @@ export async function api<T = Record<string, unknown>>(url: string, method = "GE
       body: data ? JSON.stringify(data) : undefined,
     });
     const d = await res.json().catch(() => ({}));
+    // 프로필 사진·연락 방법이 없어 막힌 요청: 등록 창(ProfileGate)을 띄우고, 저장을 마치면 같은 요청을 다시 보낸다
+    if (!res.ok && (d as { need?: string }).need === "profile" && (await askProfile())) return api<T>(url, method, data);
     return { ok: res.ok, data: d as T, error: res.ok ? "" : String((d as { error?: string }).error ?? "요청을 처리하지 못했습니다.") };
   } catch {
     return { ok: false, data: {} as T, error: "네트워크 연결을 확인해 주세요." };

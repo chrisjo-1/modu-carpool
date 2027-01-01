@@ -3,7 +3,7 @@ import { getRules } from "@/lib/credits";
 import { sendNoteMail } from "@/lib/noteMail";
 import { NOTE_DAILY_LIMIT, NOTE_EXPIRE_DAYS, answerNote, listNotes, sendNote } from "@/lib/notes";
 import { body, currentUserId, db, ensureSchema, fail, isUuid, json, needLogin } from "@/lib/server";
-import { PHOTO_REQUIRED, hasPhoto, isVerified } from "@/lib/verify";
+import { needProfileBody, profileReady, isVerified } from "@/lib/verify";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     if (b.action === "send") {
       if (!isUuid(b.postId)) return json({ error: "잘못된 요청입니다." }, 400);
       if (!(await isVerified(me))) return json({ error: "이메일 인증을 마치면 쪽지를 보낼 수 있어요. 메일함을 확인해 주세요." }, 403);
-      if (!(await hasPhoto(me))) return json({ error: PHOTO_REQUIRED }, 403);
+      if (!(await profileReady(me))) return json(needProfileBody, 403);
       const r = await sendNote(me, String(b.postId), typeof b.body === "string" ? b.body : "");
       if ("error" in r) return json({ error: r.error }, r.status);
       // 쪽지 내용을 받는 사람 메일로도(2026-12-29). 응답 뒤에 보내 보내는 사람을 기다리게 하지 않는다.
@@ -48,6 +48,7 @@ export async function POST(req: Request) {
     }
     if (b.action === "reply" || b.action === "decline") {
       if (!isUuid(b.id)) return json({ error: "잘못된 요청입니다." }, 400);
+      if (b.action === "reply" && !(await profileReady(me))) return json(needProfileBody, 403);
       const r = await answerNote(me, String(b.id), b.action);
       if ("error" in r) return json({ error: r.error }, r.status);
       return json({ ok: true, ...r });
