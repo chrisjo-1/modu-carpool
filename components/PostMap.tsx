@@ -2,6 +2,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import { Sparkle } from "./MapSparkle";
+import NearMoves, { drawNearMoves, type Near } from "./NearMoves";
 import type { Post } from "@/lib/types";
 import { Card, Tag, api, btnPrimary, scheduleText, useLang, useT } from "./ui";
 
@@ -43,6 +44,21 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
   const [touch, setTouch] = useState(false);
   const [move, setMove] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  // 내 출발지를 누르면 '주변 3km 이동' 보기(2027-01-02 사용자 지시), 다시 누르면 같은 길 분석
+  const [nearOn, setNearOn] = useState(false);
+  const [near, setNear] = useState<Near | null>(null);
+  const [nearErr, setNearErr] = useState("");
+  const [area, setArea] = useState("");
+  const nearFor = nearOn && sel?.mine ? sel.id : "";
+  useEffect(() => {
+    setNear(null); setNearErr(""); setArea("");
+    if (!nearFor) return;
+    let alive = true;
+    api<Near>(`/api/matches?post=${nearFor}&near=1`).then((r) => { if (!alive) return; if (r.ok) setNear(r.data); else setNearErr(r.error); });
+    return () => { alive = false; };
+  }, [nearFor]);
+  const selId = useRef("");
+  selId.current = sel?.id ?? "";
   useEffect(() => {
     const m = refs.current?.map;
     if (!m || !touch) return;
@@ -126,13 +142,13 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
         ? r.L.divIcon({ className: "", iconSize: [80, 68], iconAnchor: [40, 66], html: minePin(on) })
         : r.L.divIcon({ className: "", iconSize: on ? [34, 42] : [28, 35], iconAnchor: on ? [17, 40] : [14, 33], html: pin(p.role === "rider", on) });
       r.L.marker([p.originLat as number, p.originLng as number], { icon, title: `${p.origin} → ${p.dest}`, keyboard: true, zIndexOffset: p.mine ? 2000 : on ? 1000 : 0 })
-        .on("click", () => setSel(p))
+        .on("click", () => { setNearOn((v) => (p.mine ? !(v && selId.current === p.id) : false)); setSel(p); })
         .addTo(r.layer);
     };
     // 늘 보이는 핀: 내 글, 고른 글
     for (const p of placed) if (p.mine) pinOf(p);
     if (sel && sel.originLat != null && !sel.mine) pinOf(sel);
-    if (!sc) return;
+    if (!sc || nearFor) return; // 주변 3km 이동을 볼 때는 다른 글 핀을 숨겨 선이 잘 보이게
     const b = r.map.getBounds();
     const z = Math.round(r.map.getZoom());
     for (const f of sc.getClusters([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], z)) {
@@ -158,12 +174,12 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
       r.L.circleMarker([lat, lng], { renderer: r.canvas, radius: 5, weight: pr.r ? 2 : 1.5, color: pr.r ? BLUE : "#fff", fillColor: pr.r ? "#fff" : BLUE, fillOpacity: 0.9 })
         .on("click", async () => {
           const g = await api<{ posts: Post[] }>(`/api/posts?id=${id}`);
-          if (g.ok && g.data.posts[0]) setSel(g.data.posts[0]);
+          if (g.ok && g.data.posts[0]) { setNearOn(false); setSel(g.data.posts[0]); }
         })
         .addTo(r.dots);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, indexVer, view, sel?.id]);
+  }, [ready, indexVer, view, sel?.id, nearFor]);
 
   // 처음 한 번: 모든 핀(또는 내 위치)이 보이게 맞춘다.
   const fitted = useRef(false);
@@ -192,6 +208,7 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
   useEffect(() => {
     const r = refs.current;
     if (!ready || !r) return;
+    if (nearFor) return;
     r.line.clearLayers();
     if (!sel || sel.destLat == null || sel.destLng == null) return;
     const a: [number, number] = [sel.originLat as number, sel.originLng as number];
@@ -227,7 +244,20 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
     r.L.circleMarker(b, { radius: 7, color: "#fff", weight: 2, fillColor: "#1B2433", fillOpacity: 1 }).addTo(r.line);
     // 고르면 늘 그 글의 경로(와 같은 길 회원)가 다 보이게 맞춘다
     r.map.fitBounds(r.L.latLngBounds(pts), { padding: [40, 40], maxZoom: 14 });
-  }, [ready, sel, match]);
+  }, [ready, sel, match, nearFor]);
+
+  // 주변 3km 이동: 반경 원 + 많이 가는 지역까지 선. 처음 받았을 때만 화면을 맞추고, 지역을 고를 때는 강조만 바꾼다
+  const nearFit = useRef<Near | null>(null);
+  const shownArea = useRef("");
+  useEffect(() => {
+    const r = refs.current;
+    if (!ready || !r || !nearFor || !sel) return;
+    const fit = nearFit.current !== near;
+    nearFit.current = near;
+    drawNearMoves(r.L, r.map, r.line, [sel.originLat as number, sel.originLng as number], near, area, setArea, fit, shownArea.current !== area);
+    shownArea.current = area;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, nearFor, near, area, view]);
 
   useEffect(() => {
     if (sel && !placed.some((p) => p.id === sel.id) && !pins.some((d) => d[0] === sel.id)) setSel(null);
@@ -242,7 +272,7 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
           onClick={() => cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
           className="absolute right-3 top-3 z-[500] flex min-h-0 items-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-[13px] font-semibold text-white shadow-lg disabled:cursor-default">
           <Sparkle className="h-4 w-4" />
-          {!sel ? t("핀을 누르면 같은 길 분석") : !match ? t("같은 길 분석 중…") : match.total < 0 ? t("로그인하면 분석을 볼 수 있어요") : `${t("분석 결과 보기")} ↓`}
+          {nearFor ? (near ? `${t("주변 3km 이동 보기")} ↓` : nearErr ? t("불러오지 못했어요") : t("주변 3km 살펴보는 중…")) : !sel ? t("핀을 누르면 같은 길 분석") : !match ? t("같은 길 분석 중…") : match.total < 0 ? t("로그인하면 분석을 볼 수 있어요") : `${t("분석 결과 보기")} ↓`}
         </button>
         {touch && (
           <button type="button" data-block-id="B495" data-block-name="지도 움직이기" onClick={() => setMove((v) => !v)} aria-pressed={move}
@@ -255,7 +285,7 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-full bg-accent" />{t("운전자입니다")}</span>
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-full border-2 border-accent bg-white" />{t("탑승자입니다")}</span>
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-full bg-coral" />{t("내 출발지")}</span>
-        <span>{t("핀은 출발지예요.")}</span>
+        <span>{t("핀은 출발지예요.")}{placed.some((p) => p.mine) ? ` ${t("내 출발지를 누르면 주변 3km에서 어디로 가는지 볼 수 있어요.")}` : ""}</span>
         {shown > 0 && <span className="num">{t("지도에")} {shown.toLocaleString("ko-KR")}{t("건")}{dots.length > 0 ? ` · ${t("작은 점도 누르면 볼 수 있어요")}` : ""}</span>}
         {touch && <span>{t("두 손가락으로 확대·축소, [지도 움직이기]를 누르면 끌어서 옮길 수 있어요.")}</span>}
         {missing > 0 && <span>{t("위치 정보가 없는 글")} {missing}{t("개는 목록에서 볼 수 있어요.")}</span>}
@@ -270,8 +300,17 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
           </div>
           <p className="text-[17px] font-semibold">{sel.origin} → {sel.dest}</p>
           <p className="num text-[14px] text-sub">{scheduleText(sel, lang)} · {sel.owner}</p>
-          {sel.destLat != null && <Insight match={match} role={sel.role} driverView={driverView} />}
-          {sel.destLat != null && match && match.lines.length > 0 && <MatchList lines={match.lines} mine={!!sel.mine} total={match.total} />}
+          {sel.mine && (
+            <div role="group" aria-label={t("지도 보기")} data-block-id="C530" data-block-name="내 경로 보기 전환" className="flex gap-1.5">
+              {([[false, t("같은 길 분석"), "B630"], [true, t("내 주변 3km 이동"), "B631"]] as const).map(([v, label, id]) => (
+                <button key={id} type="button" data-block-id={id} data-block-name={label} aria-pressed={nearOn === v} onClick={() => setNearOn(v)}
+                  className={`min-h-[44px] flex-1 rounded-xl border px-2 text-[14px] font-semibold ${nearOn === v ? "border-brand bg-brand text-white" : "border-line bg-white text-ink"}`}>{label}</button>
+              ))}
+            </div>
+          )}
+          {nearFor && <NearMoves near={near} error={nearErr} area={area} onArea={setArea} onOpen={openPostId} />}
+          {!nearFor && sel.destLat != null && <Insight match={match} role={sel.role} driverView={driverView} />}
+          {!nearFor && sel.destLat != null && match && match.lines.length > 0 && <MatchList lines={match.lines} mine={!!sel.mine} total={match.total} />}
           <button data-block-id="B209" data-block-name="지도에서 글 보기" className={btnPrimary} onClick={() => onOpen(sel)}>{t("자세히 보기")}</button>
         </Card>
       ) : (

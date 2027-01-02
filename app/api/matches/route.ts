@@ -1,5 +1,5 @@
 import { spend } from "@/lib/credits";
-import { matchViewCost, matchesFor, routeInsights } from "@/lib/matchServer";
+import { matchViewCost, matchesFor, nearbyMoves, routeInsights } from "@/lib/matchServer";
 import { body, currentUserId, db, ensureSchema, fail, json, needLogin, photoUrl } from "@/lib/server";
 import { withMe } from "@/lib/withMe";
 
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
  * 열람 비용(settings match_view_cost)이 0이면 바로 목록, 0보다 크고 아직 안 냈으면 {locked, cost, count}만.
  * POST {post} — 비용을 내고 열람(같은 글은 한 번만).
  * GET ?post=글ID&lines=1 — 찾기 지도(2026-11-07 사용자 지시): 아무 공개 글이나 그 글과 같은 길 회원의 경로 좌표만(최대 15, 이름·회원번호 없음).
+ * GET ?post=글ID&near=1 — 내 출발지 3km 안에서 출발하는 회원들의 도착 지역별 인원(2027-01-02, 내 글만).
  */
 async function own(me: string, postId: string) {
   const r = await db()`select 1 from posts where id = ${postId} and user_id = ${me}`;
@@ -50,6 +51,7 @@ export async function GET(req: Request) {
       return json({ lines, total: items.length, warp: items.filter((m) => m.warp).length, fit: items.filter((m) => m.timeFit).length, insights });
     }
     if (!(await own(me, postId))) return json({ error: "내 글에서만 볼 수 있어요." }, 403);
+    if (new URL(req.url).searchParams.get("near") === "1") return json((await nearbyMoves(postId)) ?? { n: 0, drivers: 0, riders: 0, areas: 0, radius: 3, moves: [] });
     const [{ mine, items }, cost] = await Promise.all([matchesFor(postId), matchViewCost()]);
     if (!mine) return json({ error: "글을 찾을 수 없어요." }, 404);
     const paid = cost > 0 ? (await db()`select 1 from match_views where user_id = ${me} and post_id = ${postId}`).length > 0 : true;

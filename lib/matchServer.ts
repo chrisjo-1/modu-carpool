@@ -295,3 +295,37 @@ export async function routeInsights(postId: string): Promise<Insights | null> {
     dest: { drivers: roles.filter((r) => r === "driver").length, riders: roles.filter((r) => r === "rider").length },
   };
 }
+
+/**
+ * 내 출발지 반경 3km에서 출발하는 회원들이 어디로 가는지(2027-01-02 사용자 지시 '지도에서 내 출발지를 누르면 주변 3km에서 어느 곳으로 이동하는지').
+ * 도착지를 시·군·구로 묶고 사람마다 한 지역에 한 번만 센다. 워프 정기카풀은 집·회사 주소라 인원에만 넣고, 지역 위치는 약 1km로 뭉갠다.
+ */
+export type NearMove = { area: string; n: number; drivers: number; riders: number; lat: number; lng: number; posts: { id: string; role: "driver" | "rider"; origin: string; dest: string; regular: boolean; timeGo: string; departAt: number }[] };
+const guOf = (area: string) => {
+  const p = area.trim().split(/\s+/).filter(Boolean);
+  return (p.length > 1 && /(동|읍|면|리|가|로)$/.test(p[p.length - 1]) ? p.slice(0, -1) : p).join(" ");
+};
+export async function nearbyMoves(postId: string) {
+  const mine = await loadPost(postId);
+  if (!mine) return null;
+  const [posts, warps] = await Promise.all([openPosts(mine.userId), warpPoints(mine.userId, mine.homeLat, mine.homeLng).catch(() => [] as P[])]);
+  const people = new Map<string, P["role"]>();
+  type Area = { who: Map<string, P["role"]>; lat: number; lng: number; c: number; posts: NearMove["posts"] };
+  const areas = new Map<string, Area>();
+  for (const o of [...posts, ...warps]) {
+    if (o.workLat == null || o.workLng == null || km(mine.homeLat, mine.homeLng, o.homeLat, o.homeLng) > MATCH_RADIUS_KM) continue;
+    const area = guOf(o.dArea);
+    if (!area) continue;
+    const who = o.warp ? o.id.replace(/-(go|back)$/, "") : o.userId;
+    people.set(who, people.get(who) ?? o.role);
+    const a: Area = areas.get(area) ?? { who: new Map(), lat: 0, lng: 0, c: 0, posts: [] };
+    if (!a.who.has(who)) a.who.set(who, o.role);
+    a.lat += o.workLat; a.lng += o.workLng; a.c++;
+    if (!o.warp) a.posts.push({ id: o.id, role: o.role, origin: o.origin, dest: o.dest, regular: o.regular, timeGo: o.timeGo, departAt: o.departAt });
+    areas.set(area, a);
+  }
+  const count = (m: Map<string, P["role"]>) => { const d = [...m.values()].filter((r) => r === "driver").length; return { n: m.size, drivers: d, riders: m.size - d }; };
+  const moves: NearMove[] = [...areas].map(([area, a]) => ({ area, ...count(a.who), lat: Math.round((a.lat / a.c) * 100) / 100, lng: Math.round((a.lng / a.c) * 100) / 100, posts: a.posts.slice(0, 10) }))
+    .sort((x, y) => y.n - x.n || x.area.localeCompare(y.area, "ko"));
+  return { radius: MATCH_RADIUS_KM, ...count(people), areas: moves.length, moves: moves.slice(0, 20) };
+}
