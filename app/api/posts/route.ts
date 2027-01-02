@@ -138,7 +138,9 @@ export async function GET(req: Request) {
                           else lower(concat_ws(' ', p.origin, p.dest, p.origin_area, p.dest_area, u.name, u.member_code, p.note)) like '%' || w || '%' end) from unnest(${qw}::text[]) w))
                   -- 정기 매칭(워프 명단)에서 한꺼번에 올린 글(warp_code가 영문 코드)은 뒤로(2026-11-05 사용자 요청, 약 6천 건 예정):
                   -- 최근 300건을 고를 때 실제 회원 글이 밀려나지 않게 서버에서도 먼저 실제 글을 고른다.
+                  -- 진행 중인 내 글은 맨 앞(2027-01-02): 300건 밖으로 밀리면 지도의 '내 출발지'와 '내 글' 필터에서 사라졌다. 화면 순서는 앱이 다시 정렬한다.
                   order by
+                    case when p.user_id = ${me}::uuid and p.status in ('open', 'progress') and (p.regular or p.depart_at > now()) then 0 else 1 end,
                     case when ${oneTime} then ((p.status = 'closed' or p.depart_at <= now())::int) else 0 end,
                     case when ${oneTime} then p.depart_at else null end,
                     case when ${nearLat}::float8 is null then 0 else ((p.status = 'closed' or (not p.regular and p.depart_at <= now()))::int) end,

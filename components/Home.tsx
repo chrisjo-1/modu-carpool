@@ -428,6 +428,13 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
     // 검색어·필터가 바뀔 때만 다시 계산한다(t는 언어가 바뀌면 달라진다).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pool, role, q, regularOnly, mineOnly, appliedOnly, reqKey, lang, here, sort, regions, nearBy]);
+  // 지도: 운전자만·정기만 걸러 봐도 '내 출발지'는 남긴다(검색·지역·신청한 글로 좁혔을 때는 그 결과만)
+  const mapPosts = useMemo(() => {
+    if (qKey || appliedOnly || regions.size > 0) return list;
+    const ids = new Set(list.map((p) => p.id));
+    const own = posts.filter((p) => p.mine && !p.ended && p.status !== "closed" && !ids.has(p.id));
+    return own.length ? [...list, ...own] : list;
+  }, [list, posts, qKey, appliedOnly, regions]);
   useEffect(() => {
     if (!regularTapped.current) return;
     if (sk && hits?.q !== sk) return; // 서버 건수가 올 때까지 기다린다
@@ -541,7 +548,7 @@ export default function Home({ posts, sample, onOpen, toast, onGoProfile, onPost
       {sample && <p className="rounded-2xl bg-accentSoft px-4 py-3 text-[14px] text-ink">{t("지금 보이는 글은 화면 확인용 예시입니다.")}</p>}
 
       {view === "map" ? (
-        <PostMap posts={list} onOpen={onOpen} here={here} driverView={!!driverMode}
+        <PostMap posts={mapPosts} onOpen={onOpen} here={here} driverView={!!driverMode}
           pinQuery={sample || mineOnly || appliedOnly || regions.size > 0 ? null : [qKey ? `q=${encodeURIComponent(qKey)}` : "", role !== "all" ? `role=${role}` : "", regularOnly ? "regular=1" : ""].filter(Boolean).join("&")} />
       ) : list.length === 0 && !sample && sk && hits?.q !== sk ? (
         // 서버 전체 검색 결과를 기다리는 동안은 '없어요' 대신 회색 틀(2026-11-29)
