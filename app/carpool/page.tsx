@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
 import { SITE_URL } from "@/lib/site";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   title: "지역별 카풀 구하기 — 서울·경기·인천 출퇴근 카풀",
   description: "강남구·분당구·영등포구 등 지역별로 지금 모집 중인 출퇴근 카풀을 모았어요. 같은 방향 이웃과 기름값을 나누고 함께 출근하세요.",
   alternates: { canonical: "/carpool" },
-  openGraph: { title: "지역별 출퇴근 카풀 | 모두의카풀", url: "/carpool" },
+  openGraph: { ...OG_BASE, title: "지역별 출퇴근 카풀 | 모두의카풀", url: "/carpool" },
 };
 
 export default async function CarpoolAreas() {

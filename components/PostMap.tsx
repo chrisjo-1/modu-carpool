@@ -23,10 +23,28 @@ const SEOUL: [number, number] = [37.5665, 126.978];
 
 const CORAL = "#FF5A3C"; // 토큰 coral과 같은 값
 /** 내 글 핀: 코랄색 + '내 출발지' 말풍선(2026-11-08 사용자 "내 출발지가 어디인지 찾기 어려워") */
-const minePin = (on: boolean) =>
-  `<div style="display:flex;flex-direction:column;align-items:center"><div style="background:${CORAL};color:#fff;border-radius:999px;font:700 12px/20px Pretendard,sans-serif;padding:0 8px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)">내 출발지</div><svg width="${on ? 38 : 34}" height="${on ? 46 : 42}" viewBox="0 0 32 40"><path d="M16 38s12-11.5 12-21A12 12 0 0 0 4 17c0 9.5 12 21 12 21z" fill="${CORAL}" stroke="#fff" stroke-width="2"/><circle cx="16" cy="17" r="5" fill="#fff"/></svg></div>`;
+const minePin = (on: boolean, label = "내 출발지") =>
+  `<div style="display:flex;flex-direction:column;align-items:center;opacity:${on ? 1 : 0.6}"><div style="background:${CORAL};color:#fff;border-radius:999px;font:700 12px/20px Pretendard,sans-serif;padding:0 8px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25);">${label}</div><svg width="${on ? 38 : 34}" height="${on ? 46 : 42}" viewBox="0 0 32 40"><path d="M16 38s12-11.5 12-21A12 12 0 0 0 4 17c0 9.5 12 21 12 21z" fill="${CORAL}" stroke="#fff" stroke-width="2"/><circle cx="16" cy="17" r="5" fill="#fff"/></svg></div>`;
 const pin = (rider: boolean, on: boolean) =>
   `<svg width="${on ? 34 : 28}" height="${on ? 42 : 35}" viewBox="0 0 32 40"><path d="M16 38s12-11.5 12-21A12 12 0 0 0 4 17c0 9.5 12 21 12 21z" fill="${rider ? "#fff" : "#2F6BFF"}" stroke="${rider ? "#2F6BFF" : "#fff"}" stroke-width="${rider ? 3 : 2}"/><circle cx="16" cy="17" r="4.5" fill="${rider ? "#2F6BFF" : "#fff"}"/></svg>`;
+
+/**
+ * 내 정기카풀은 출발지가 둘(출근 = 집, 퇴근 = 회사, 2027-01-03 사용자 지시 "출근·퇴근 2개니까 골라서 보게").
+ * 글이 한쪽만 공개되어 있으면 반대 방향을 뒤집은 보기(rev)로 만든다. 서버에는 &rev=1로 묻는다.
+ */
+type View = Post & { rev?: boolean };
+const LEG_KEY = "modu.mapLeg";
+const vid = (p: View | null | undefined) => (p ? `${p.id}${p.rev ? "&rev=1" : ""}` : "");
+const flip = (p: Post): View => ({
+  ...p, rev: true, leg: p.leg === "back" ? "go" : "back", timeGo: p.leg === "back" ? "" : p.timeBack || "", timeBack: "", pairedBack: false,
+  origin: p.dest, dest: p.origin, originArea: p.destArea, destArea: p.originArea, originLat: p.destLat, originLng: p.destLng, destLat: p.originLat, destLng: p.originLng,
+});
+function myViewsOf(placed: Post[]): View[] {
+  const own = placed.filter((p) => p.mine);
+  const legs = new Set(own.filter((p) => p.regular).map((p) => p.leg ?? "go"));
+  return own.flatMap((p): View[] => (p.regular && p.destLat != null && p.destLng != null && !legs.has(p.leg === "back" ? "go" : "back") ? [p, flip(p)] : [p]));
+}
+const mineLabel = (p: View) => (!p.regular ? "내 출발지" : p.leg === "back" ? "퇴근 출발지" : "출근 출발지");
 
 /** 찾기 > 지도: 글의 출발지를 핀으로 보여 주고, 누르면 아래에 요약과 경로선을 보여 준다. */
 /**
@@ -39,7 +57,7 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
   const box = useRef<HTMLDivElement>(null);
   const refs = useRef<Refs | null>(null);
   const [ready, setReady] = useState(false);
-  const [sel, setSel] = useState<Post | null>(null);
+  const [sel, setSel] = useState<View | null>(null);
   const [match, setMatch] = useState<Lines | null>(null);
   const [touch, setTouch] = useState(false);
   const [move, setMove] = useState(false);
@@ -49,7 +67,8 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
   const [near, setNear] = useState<Near | null>(null);
   const [nearErr, setNearErr] = useState("");
   const [area, setArea] = useState("");
-  const nearFor = nearOn && sel?.mine ? sel.id : "";
+  const selKey = vid(sel);
+  const nearFor = nearOn && sel?.mine ? selKey : "";
   useEffect(() => {
     setNear(null); setNearErr(""); setArea("");
     if (!nearFor) return;
@@ -58,13 +77,15 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
     return () => { alive = false; };
   }, [nearFor]);
   const selId = useRef("");
-  selId.current = sel?.id ?? "";
+  selId.current = selKey;
   useEffect(() => {
     const m = refs.current?.map;
     if (!m || !touch) return;
     if (move) m.dragging.enable(); else m.dragging.disable();
   }, [move, touch, ready]);
   const placed = posts.filter((p) => p.originLat != null && p.originLng != null && !p.ended);
+  const myViews = myViewsOf(placed);
+  const pickLeg = (v: View) => { setSel(v); try { localStorage.setItem(LEG_KEY, v.leg === "back" ? "back" : "go"); } catch { /* 기억 못 해도 볼 수 있다 */ } };
   const [pins, setPins] = useState<Pin[]>([]);
   useEffect(() => {
     if (pinQuery == null) return setPins([]);
@@ -136,17 +157,17 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
     if (!ready || !r) return;
     r.layer.clearLayers();
     r.dots.clearLayers();
-    const pinOf = (p: Post) => {
-      const on = sel?.id === p.id;
+    const pinOf = (p: View) => {
+      const on = selKey === vid(p);
       const icon = p.mine
-        ? r.L.divIcon({ className: "", iconSize: [80, 68], iconAnchor: [40, 66], html: minePin(on) })
+        ? r.L.divIcon({ className: "", iconSize: [92, 68], iconAnchor: [46, 66], html: minePin(on, mineLabel(p)) })
         : r.L.divIcon({ className: "", iconSize: on ? [34, 42] : [28, 35], iconAnchor: on ? [17, 40] : [14, 33], html: pin(p.role === "rider", on) });
-      r.L.marker([p.originLat as number, p.originLng as number], { icon, title: `${p.origin} → ${p.dest}`, keyboard: true, zIndexOffset: p.mine ? 2000 : on ? 1000 : 0 })
-        .on("click", () => { setNearOn((v) => (p.mine ? !(v && selId.current === p.id) : false)); setSel(p); })
+      r.L.marker([p.originLat as number, p.originLng as number], { icon, title: `${p.origin} → ${p.dest}`, keyboard: true, zIndexOffset: p.mine ? (on ? 2500 : 2000) : on ? 1000 : 0 })
+        .on("click", () => { setNearOn((v) => (p.mine ? !(v && selId.current === vid(p)) : false)); if (p.mine && p.regular) pickLeg(p); else setSel(p); })
         .addTo(r.layer);
     };
     // 늘 보이는 핀: 내 글, 고른 글
-    for (const p of placed) if (p.mine) pinOf(p);
+    for (const p of myViews) pinOf(p);
     if (sel && sel.originLat != null && !sel.mine) pinOf(sel);
     if (!sc || nearFor) return; // 주변 3km 이동을 볼 때는 다른 글 핀을 숨겨 선이 잘 보이게
     const b = r.map.getBounds();
@@ -179,7 +200,7 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
         .addTo(r.dots);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, indexVer, view, sel?.id, nearFor]);
+  }, [ready, indexVer, view, selKey, nearFor]);
 
   // 처음 한 번: 모든 핀(또는 내 위치)이 보이게 맞춘다.
   const fitted = useRef(false);
@@ -188,7 +209,10 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
     if (!ready || !r || fitted.current) return;
     fitted.current = true;
     // 내 글(도착지 있는 것)이 있으면 먼저 골라 둔다 — 바로 내 출퇴근길 분석이 보이게
-    const own = placed.find((p) => p.mine && p.destLat != null);
+    // 정기카풀은 지난번에 본 쪽(처음엔 출근길)부터
+    let leg = "go";
+    try { leg = localStorage.getItem(LEG_KEY) === "back" ? "back" : "go"; } catch { /* 처음엔 출근길 */ }
+    const own = myViews.find((p) => p.regular && p.destLat != null && (p.leg ?? "go") === leg) ?? myViews.find((p) => p.destLat != null);
     if (own && !sel) { setSel(own); return; } // 내 글 경로에 맞춰 아래에서 확대한다
     if (here) r.map.setView([here.lat, here.lng], 13);
     else if (placed.length) r.map.fitBounds(r.L.latLngBounds(placed.map((p) => [p.originLat as number, p.originLng as number] as [number, number])), { padding: [30, 30], maxZoom: 14 });
@@ -200,9 +224,9 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
     setMatch(null);
     if (!sel || sel.destLat == null) return;
     let alive = true;
-    api<Lines>(`/api/matches?post=${sel.id}&lines=1`).then((r) => { if (alive) setMatch(r.ok ? r.data : { lines: [], total: -1, warp: 0, fit: 0 }); });
+    api<Lines>(`/api/matches?post=${selKey}&lines=1`).then((r) => { if (alive) setMatch(r.ok ? r.data : { lines: [], total: -1, warp: 0, fit: 0 }); });
     return () => { alive = false; };
-  }, [sel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 선택한 글의 출발→도착 선 + 같은 길 회원 경로
   useEffect(() => {
@@ -254,7 +278,8 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
     if (!ready || !r || !nearFor || !sel) return;
     const fit = nearFit.current !== near;
     nearFit.current = near;
-    drawNearMoves(r.L, r.map, r.line, [sel.originLat as number, sel.originLng as number], near, area, setArea, fit, shownArea.current !== area);
+    drawNearMoves(r.L, r.map, r.line, [sel.originLat as number, sel.originLng as number], near, area, setArea, fit, shownArea.current !== area,
+      myViews.filter((p) => vid(p) !== selKey).map((p) => [p.originLat as number, p.originLng as number]));
     shownArea.current = area;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, nearFor, near, area, view]);
@@ -266,6 +291,21 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
 
   return (
     <div data-block-id="C209" data-block-name="카풀 지도" className="space-y-3">
+      {myViews.some((p) => p.regular) && (
+        <div role="group" aria-label={t("내 출발지 고르기")} data-block-id="C532" data-block-name="출근·퇴근 출발지 고르기" className="flex gap-1.5">
+          {([["go", t("출근길"), "B635"], ["back", t("퇴근길"), "B636"]] as const).map(([leg, label, id]) => {
+            const v = myViews.find((p) => p.regular && (p.leg ?? "go") === leg);
+            const on = !!sel?.mine && !!sel.regular && (sel.leg ?? "go") === leg;
+            return v && (
+              <button key={id} type="button" data-block-id={id} data-block-name={label} aria-pressed={on} onClick={() => pickLeg(v)}
+                className={`min-h-[52px] min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-left ${on ? "border-coral bg-white ring-1 ring-coral" : "border-line bg-white"}`}>
+                <span className={`num block text-[14px] font-bold ${on ? "text-ink" : "text-sub"}`}>{label}{v.timeGo ? ` ${v.timeGo}` : ""}</span>
+                <span className="block truncate text-[12px] text-sub">{v.origin} {t("출발")}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="relative isolate z-0 overflow-hidden rounded-3xl border border-line">
         <div ref={box} className="h-[340px] w-full bg-bg" role="application" aria-label={t("카풀 지도")} />
         <button type="button" data-block-id="B496" data-block-name="분석 띠" disabled={!sel}
@@ -299,7 +339,7 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
             {sel.status === "progress" && <Tag tone="accent">{t("카풀 진행 중")}</Tag>}
           </div>
           <p className="text-[17px] font-semibold">{sel.origin} → {sel.dest}</p>
-          <p className="num text-[14px] text-sub">{scheduleText(sel, lang)} · {sel.owner}</p>
+          <p className="num text-[14px] text-sub">{sel.rev && !sel.timeGo ? t(sel.leg === "back" ? "퇴근 시각 미등록" : "출근 시각 미등록") : scheduleText(sel, lang)} · {sel.owner}</p>
           {sel.mine && (
             <div role="group" aria-label={t("지도 보기")} data-block-id="C530" data-block-name="내 경로 보기 전환" className="flex gap-1.5">
               {([[false, t("같은 길 분석"), "B630"], [true, t("내 주변 3km 이동"), "B631"]] as const).map(([v, label, id]) => (
@@ -311,7 +351,7 @@ export default function PostMap({ posts, onOpen, here, pinQuery = null, driverVi
           {nearFor && <NearMoves near={near} error={nearErr} area={area} onArea={setArea} onOpen={openPostId} />}
           {!nearFor && sel.destLat != null && <Insight match={match} role={sel.role} driverView={driverView} />}
           {!nearFor && sel.destLat != null && match && match.lines.length > 0 && <MatchList lines={match.lines} mine={!!sel.mine} total={match.total} />}
-          <button data-block-id="B209" data-block-name="지도에서 글 보기" className={btnPrimary} onClick={() => onOpen(sel)}>{t("자세히 보기")}</button>
+          <button data-block-id="B209" data-block-name="지도에서 글 보기" className={btnPrimary} onClick={() => onOpen(posts.find((p) => p.id === sel.id) ?? sel)}>{t("자세히 보기")}</button>
         </Card>
       ) : (
         placed.length > 0 && <p className="px-1 text-center text-[14px] text-sub">{t("핀을 누르면 카풀 정보를 볼 수 있어요.")}</p>

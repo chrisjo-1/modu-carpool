@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
 import { SITE_URL } from "@/lib/site";
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   title: "워프(warp) 카풀이 모두의카풀이 됐어요",
   description: "카풀 앱 워프(warp)가 모두의카풀로 이름을 바꿨어요. 워프 회원은 워프에 쓴 이메일이나 고유번호로 가입하면 회원 확인 뒤 이전 축하 크레딧을 받아요.",
   alternates: { canonical: "/warp" },
-  openGraph: { title: "워프 카풀이 모두의카풀이 됐어요", url: "/warp" },
+  openGraph: { ...OG_BASE, title: "워프 카풀이 모두의카풀이 됐어요", url: "/warp" },
 };
 
 export default function Page() {

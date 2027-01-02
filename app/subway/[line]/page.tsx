@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ line: str
     title: `${name} 앉아가기 — 출근 시간 혼잡한 역과 앉을 칸`,
     description: `${name} 평일 출근 시간 가장 붐비는 역과 방향, 앉을 확률이 높은 칸을 알려 드려요. ${name} ${carCountOf(line)}칸 열차 기준, 모두의카풀 지하철 앉아가기.`,
     alternates: { canonical: `/subway/${line}` },
-    openGraph: { title: `${name} 앉아가기 | 모두의카풀`, url: `/subway/${line}` },
+    openGraph: { ...OG_BASE, title: `${name} 앉아가기 | 모두의카풀`, url: `/subway/${line}` },
   };
 }
 

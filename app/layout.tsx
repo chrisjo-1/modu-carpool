@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   authors: [{ name: "모두의카풀" }],
   robots: { index: true, follow: true },
   openGraph: { type: "website", locale: "ko_KR", url: "/", title, description, siteName: "모두의카풀", images: [{ url: "/og-v2.png", width: 1200, height: 630, alt: "모두의카풀 — 출퇴근 카풀·지하철 앉아가기·여성 안심동행" }] },
-  twitter: { card: "summary_large_image", title, description, images: ["/og-v2.png"] },
+  twitter: { card: "summary_large_image" }, // 제목·설명·그림은 각 페이지 openGraph에서 채워진다(lib/ogMeta.ts)
   formatDetection: { telephone: false },
   appleWebApp: { capable: true, title: "모두의카풀", statusBarStyle: "default" },
 };

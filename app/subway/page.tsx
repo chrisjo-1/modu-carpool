@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
 import { lineColor } from "@/lib/lineMeta";
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   title: "지하철 앉아가기 — 노선별 앉을 칸과 출근 시간 혼잡도",
   description: "2·5·6·7·9호선 출퇴근 시간 혼잡도와 앉을 확률이 높은 칸을 노선·역별로 알려 드려요. 서울교통공사 시간대별 혼잡도 기준, 모두의카풀 지하철 앉아가기.",
   alternates: { canonical: "/subway" },
-  openGraph: { title: "지하철 앉아가기 | 모두의카풀", url: "/subway" },
+  openGraph: { ...OG_BASE, title: "지하철 앉아가기 | 모두의카풀", url: "/subway" },
 };
 
 export default function Page() {

@@ -140,16 +140,19 @@ async function openPosts(exceptUser: string) {
   return rows.map(toP).filter((x): x is P => !!x);
 }
 
-async function loadPost(postId: string) {
+/** rev: 정기카풀의 반대 방향(출근 글이면 퇴근길, 퇴근 글이면 출근길)으로 뒤집어 본다(2027-01-03 사용자 지시 "출근·퇴근 출발지 2개를 골라서") */
+async function loadPost(postId: string, rev = false): Promise<P | null> {
   const r = await db()`select p.id, p.user_id, p.role, p.regular, p.days, p.time_go, p.depart_at, p.origin, p.dest, p.origin_area, p.dest_area,
-      p.origin_lat, p.origin_lng, p.dest_lat, p.dest_lng, u.member_code, u.photo_v, u.occupation, u.school_key, u.school_campus
+      p.origin_lat, p.origin_lng, p.dest_lat, p.dest_lng, u.member_code, u.photo_v, u.occupation, u.school_key, u.school_campus, p.leg, p.time_back
     from posts p join users u on u.id = p.user_id where p.id = ${postId}`;
-  return r.length ? toP(r[0]) : null;
+  const p = r.length ? toP(r[0]) : null;
+  if (!p || !rev || !p.regular || p.workLat == null || p.workLng == null) return p;
+  return { ...p, timeGo: r[0].leg === "back" ? "" : String(r[0].time_back ?? ""), origin: p.dest, dest: p.origin, oArea: p.dArea, dArea: p.oArea, homeLat: p.workLat, homeLng: p.workLng, workLat: p.homeLat, workLng: p.homeLng };
 }
 
 /** 이 글과 매칭 가능성 있는 다른 회원의 글(점수 높은 순, 회원당 가장 높은 글 하나) */
-export async function matchesFor(postId: string): Promise<{ mine: P | null; items: Match[] }> {
-  const mine = await loadPost(postId);
+export async function matchesFor(postId: string, rev = false): Promise<{ mine: P | null; items: Match[] }> {
+  const mine = await loadPost(postId, rev);
   if (!mine || mine.workLat == null) return { mine, items: [] };
   const [posts, warps] = await Promise.all([openPosts(mine.userId), warpPoints(mine.userId, mine.homeLat, mine.homeLng).catch(() => [] as P[])]);
   const best = new Map<string, Match>();
@@ -239,8 +242,8 @@ export type Insights = {
   dest: { drivers: number; riders: number };
 };
 const CELL_LAT = 0.0045, CELL_LNG = 0.0056; // 약 500m
-export async function routeInsights(postId: string): Promise<Insights | null> {
-  const mine = await loadPost(postId);
+export async function routeInsights(postId: string, rev = false): Promise<Insights | null> {
+  const mine = await loadPost(postId, rev);
   if (!mine || mine.workLat == null || mine.workLng == null) return null;
   const [posts, warps] = await Promise.all([openPosts(mine.userId), warpPoints(mine.userId, mine.homeLat, mine.homeLng).catch(() => [] as P[])]);
   const keyOf = (o: P) => (o.warp ? o.id.replace(/-(go|back)$/, "") : o.userId);
@@ -305,8 +308,8 @@ const guOf = (area: string) => {
   const p = area.trim().split(/\s+/).filter(Boolean);
   return (p.length > 1 && /(동|읍|면|리|가|로)$/.test(p[p.length - 1]) ? p.slice(0, -1) : p).join(" ");
 };
-export async function nearbyMoves(postId: string) {
-  const mine = await loadPost(postId);
+export async function nearbyMoves(postId: string, rev = false) {
+  const mine = await loadPost(postId, rev);
   if (!mine) return null;
   const [posts, warps] = await Promise.all([openPosts(mine.userId), warpPoints(mine.userId, mine.homeLat, mine.homeLng).catch(() => [] as P[])]);
   const people = new Map<string, P["role"]>();

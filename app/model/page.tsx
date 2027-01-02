@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import PublicPage from "@/components/PublicPage";
 import ModelForm from "@/components/ModelForm";
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   description: "모두의카풀 브랜드를 대표할 공식 모델을 모집합니다. 1년 계약, 월 정기 지급, 신인·경력 무관.",
   keywords: ["모두의카풀 모델", "카풀 앱 모델 모집", "공식 모델 모집", "브랜드 모델 모집", "신인 모델 모집", "광고 모델 모집"],
   alternates: { canonical: "/model" },
-  openGraph: { title: "모두의카풀 공식 모델 모집", description: "1년 계약, 월 정기 지급, 신인·경력 무관. 지금 지원서를 보내 주세요.", url: "/model", type: "website", locale: "ko_KR" },
+  openGraph: { ...OG_BASE, title: "모두의카풀 공식 모델 모집", description: "1년 계약, 월 정기 지급, 신인·경력 무관. 지금 지원서를 보내 주세요.", url: "/model", type: "website", locale: "ko_KR" },
 };
 
 export default function ModelPage() {

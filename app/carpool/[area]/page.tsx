@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ area: str
     description,
     alternates: { canonical: `/carpool/${areaSlug(key)}` },
     robots: posts.length >= AREA_MIN_POSTS ? { index: true, follow: true } : { index: false, follow: true },
-    openGraph: { title: `${title} | 모두의카풀`, description, url: `/carpool/${areaSlug(key)}` },
+    openGraph: { ...OG_BASE, title: `${title} | 모두의카풀`, description, url: `/carpool/${areaSlug(key)}` },
   };
 }
 

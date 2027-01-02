@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
 import { SITE_URL } from "@/lib/site";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   description,
   keywords: ["카풀", "카풀 앱", "카풀 어플", "카풀 앱 추천", "카풀 구하기", "출퇴근 카풀", "카풀 비용", "모두의카풀"],
   alternates: { canonical: "/carpool-app" },
-  openGraph: { title, description, url: "/carpool-app", type: "article" },
+  openGraph: { ...OG_BASE, title, description, url: "/carpool-app", type: "article" },
 };
 
 const FAQ: { q: string; a: string }[] = [

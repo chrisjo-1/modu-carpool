@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
 import { db, ensureSchema, hasDb } from "@/lib/server";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   title: "자주 묻는 질문 — 카풀 이용·카풀 규제",
   description: "모두의카풀 이용 방법과 출퇴근 카풀 규제(비용을 나눌 수 있는 시간, 보험)를 정리한 자주 묻는 질문입니다.",
   alternates: { canonical: "/faq" },
-  openGraph: { title: "자주 묻는 질문 | 모두의카풀", url: "/faq" },
+  openGraph: { ...OG_BASE, title: "자주 묻는 질문 | 모두의카풀", url: "/faq" },
 };
 
 type Item = { id: number; topic: string; title: string; body: string };

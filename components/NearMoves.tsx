@@ -14,7 +14,7 @@ const shortArea = (a: string) => (a.split(" ").pop() ?? a).replace(/[<>&"']/g, "
 /** 내 출발지 3km 원과 많이 가는 지역까지의 선. 선이 굵을수록 많이 간다. */
 export function drawNearMoves(
   L: typeof import("leaflet"), map: import("leaflet").Map, layer: import("leaflet").LayerGroup,
-  from: [number, number], near: Near | null, area: string, onArea: (a: string) => void, fit: boolean, reveal: boolean,
+  from: [number, number], near: Near | null, area: string, onArea: (a: string) => void, fit: boolean, reveal: boolean, avoid: [number, number][] = [],
 ) {
   layer.clearLayers();
   const ring = L.circle(from, { radius: (near?.radius ?? 3) * 1000, color: CORAL, weight: 2, dashArray: "6 6", fillColor: CORAL, fillOpacity: 0.07, interactive: false }).addTo(layer);
@@ -26,7 +26,7 @@ export function drawNearMoves(
   const pt = (c: [number, number]) => map.latLngToContainerPoint(c);
   const home = pt(from);
   const size = map.getSize();
-  const taken: [number, number, number, number][] = [[home.x - 42, home.y - 70, home.x + 42, home.y + 4], [0, 0, 50, 112], [size.x - 200, 0, size.x, 48]] /* 확대 버튼·오른쪽 위 띠 */;
+  const taken: [number, number, number, number][] = [...[home, ...avoid.map(pt)].map((h): [number, number, number, number] => [h.x - 46, h.y - 70, h.x + 46, h.y + 4]), [0, 0, 50, 112], [size.x - 200, 0, size.x, 48]] /* 확대 버튼·오른쪽 위 띠 */;
   let labels = 0;
   top.forEach((m, i) => {
     const on = m.area === area;

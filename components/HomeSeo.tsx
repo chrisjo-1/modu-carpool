@@ -1,5 +1,6 @@
 import { db, ensureSchema, hasDb } from "@/lib/server";
 import { ALL_LINES } from "@/lib/lineMeta";
+import { listPublishedSeoPages } from "@/lib/seo";
 import { SEO_LINES } from "@/lib/subway";
 
 /**
@@ -33,7 +34,7 @@ function whenText(r: Row): string {
 }
 
 export default async function HomeSeo() {
-  const posts = await recentPosts();
+  const [posts, guides] = await Promise.all([recentPosts(), listPublishedSeoPages().catch(() => [])]);
   const lines = ALL_LINES.filter((l) => SEO_LINES.includes(l.id));
   return (
     <section data-block-id="S300" data-block-name="서비스 소개" className="mt-10 space-y-5 border-t border-line pt-6 text-[14px] leading-relaxed text-sub">
@@ -68,6 +69,7 @@ export default async function HomeSeo() {
       <p className="flex flex-wrap gap-x-3 gap-y-1">
         <a href="/about" className="underline">쉬운 설명서</a>
         <a href="/carpool-app" className="underline">카풀 앱 · 카풀 구하는 법</a>
+        {guides.map((g) => <a key={g.slug} href={`/guide/${g.slug}`} className="underline">{g.keyword}</a>)}
           <a href="/model" className="underline">공식 모델 모집</a>
         <a href="/carpool" className="underline">지역별 카풀</a>
         <a href="/faq" className="underline">자주 묻는 질문</a>

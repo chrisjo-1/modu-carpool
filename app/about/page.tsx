@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import { BreadcrumbLd } from "@/components/PublicPage";
 import { SITE_URL } from "@/lib/site";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/about" },
-  openGraph: { title: "모두의카풀 쉬운 설명서", description, url: "/about", images: [{ url: "/og-v2.png", width: 1200, height: 630 }] },
+  openGraph: { ...OG_BASE, title: "모두의카풀 쉬운 설명서", description, url: "/about" },
 };
 
 export default function Page() {

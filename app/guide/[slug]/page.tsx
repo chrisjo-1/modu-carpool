@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description: p.description,
     keywords: [p.keyword, "모두의카풀", "카풀"],
     alternates: { canonical: `/guide/${p.slug}` },
-    openGraph: { title: p.title, description: p.description, url: `/guide/${p.slug}`, type: "article", images: [{ url: "/og-v2.png", width: 1200, height: 630 }] },
+    openGraph: { ...OG_BASE, title: p.title, description: p.description, url: `/guide/${p.slug}`, type: "article" },
   };
 }
 

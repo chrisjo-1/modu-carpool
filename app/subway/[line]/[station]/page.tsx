@@ -1,3 +1,4 @@
+import { OG_BASE } from "@/lib/ogMeta";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PublicPage, { BreadcrumbLd } from "@/components/PublicPage";
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ line: str
     description: `${station}역 ${name} 방향별 출퇴근 시간 혼잡도와 앉을 확률이 높은 칸 3곳. 서울교통공사 혼잡도 기준, 모두의카풀 지하철 앉아가기.`,
     alternates: { canonical: `/subway/${line}/${encodeURIComponent(station)}` },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: true },
-    openGraph: { title: `${station}역 ${name} 앉아가기 | 모두의카풀`, url: `/subway/${line}/${encodeURIComponent(station)}` },
+    openGraph: { ...OG_BASE, title: `${station}역 ${name} 앉아가기 | 모두의카풀`, url: `/subway/${line}/${encodeURIComponent(station)}` },
   };
 }
 
